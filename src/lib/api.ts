@@ -225,6 +225,7 @@ export const api = {
   upsertAccount: (input: AccountInput) => invoke<Account>("upsert_account", { input }),
   setAccountBalance: (id: string, balanceMinor: number, today: string = isoDate()) =>
     invoke<Account>("set_account_balance", { id, balanceMinor, today }),
+  reorderAccounts: (order: string[]) => invoke<Account[]>("reorder_accounts", { order }),
 
   listCategories: () => invoke<Category[]>("list_categories"),
   upsertCategory: (input: CategoryInput) => invoke<Category>("upsert_category", { input }),
@@ -365,6 +366,55 @@ export interface DebtInput {
     accountId: string;
     autoPost: boolean;
   } | null;
+}
+
+export type DepositEvery = "month" | "quarter" | "year" | "end";
+export type DepositStatus = "upcoming" | "active" | "matured" | "renewed" | "closed";
+
+export interface Deposit {
+  id: string;
+  name: string;
+  accountId: string;
+  payoutAccountId: string | null;
+  categoryId: string | null;
+  ratePpm: number;
+  every: DepositEvery;
+  startOn: string;
+  firstPaymentOn: string | null;
+  endOn: string | null;
+  postFrom: string;
+  closedOn: string | null;
+  closeRatePpm: number | null;
+  renewedFrom: string | null;
+  renewedBy: string | null;
+  note: string | null;
+  currency: string;
+  status: DepositStatus;
+  interestMinor: number;
+  paymentCount: number;
+  nextPaymentOn: string | null;
+  nextPaymentMinor: number | null;
+}
+
+export interface DepositInput {
+  id?: string;
+  name: string;
+  accountId: string;
+  payoutAccountId?: string | null;
+  categoryId?: string | null;
+  ratePpm: number;
+  every: DepositEvery;
+  startOn: string;
+  firstPaymentOn?: string | null;
+  endOn?: string | null;
+  note?: string | null;
+  backfill?: boolean;
+}
+
+export interface ClosePreview {
+  bookedMinor: number;
+  recalculatedMinor: number;
+  differenceMinor: number;
 }
 
 export interface Goal {
@@ -558,6 +608,15 @@ export const planning = {
   deleteDebt: (id: string) => invoke<void>("delete_debt", { id }),
   recordDebtPayment: (debtId: string, amountMinor: number, date: string, accountId: string) =>
     invoke<Debt>("record_debt_payment", { debtId, amountMinor, date, accountId }),
+
+  listDeposits: () => invoke<Deposit[]>("list_deposits"),
+  upsertDeposit: (input: DepositInput) => invoke<Deposit>("upsert_deposit", { input }),
+  deleteDeposit: (id: string) => invoke<void>("delete_deposit", { id }),
+  renewDeposit: (id: string, endOn: string, ratePpm: number) => invoke<Deposit>("renew_deposit", { id, endOn, ratePpm }),
+  depositClosePreview: (id: string, on: string, ratePpm: number) =>
+    invoke<ClosePreview>("deposit_close_preview", { id, on, ratePpm }),
+  closeDeposit: (id: string, on: string, ratePpm: number) => invoke<Deposit>("close_deposit", { id, on, ratePpm }),
+  reopenDeposit: (id: string) => invoke<Deposit>("reopen_deposit", { id }),
 
   listGoals: () => invoke<Goal[]>("list_goals"),
   upsertGoal: (input: GoalInput) => invoke<Goal>("upsert_goal", { input }),

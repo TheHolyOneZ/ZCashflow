@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::budgets::{self, Budget};
 use super::recurring::{self, Occurrence};
-use super::{accounts, categories, goals};
+use super::{accounts, categories, deposits, goals};
 use crate::error::AppResult;
 
 #[derive(Debug, Clone, Serialize)]
@@ -162,7 +162,9 @@ pub fn forecast(conn: &Connection, currency: &str, today: NaiveDate, horizon_day
             _ => 0,
         }
     };
-    let all_events: Vec<Occurrence> = recurring::occurrences(conn, today, to)?.into_iter().filter(|o| o.currency == currency).collect();
+    let mut all_events: Vec<Occurrence> = recurring::occurrences(conn, today, to)?.into_iter().filter(|o| o.currency == currency).collect();
+    all_events.extend(deposits::occurrences(conn, today, to)?.into_iter().filter(|o| o.currency == currency));
+    all_events.sort_by(|a, b| a.date.cmp(&b.date));
     let plan = plan(conn, currency, today)?;
     let spending = variable_spending_90d(conn, currency, today, &plan.covered)?;
     let variable_90 = spending.total;
@@ -253,7 +255,10 @@ pub fn forecast(conn: &Connection, currency: &str, today: NaiveDate, horizon_day
         day += Duration::days(1);
     }
 
-    let next_income = events.iter().find(|o| o.kind == "income" && o.date.as_str() > today.to_string().as_str()).cloned();
+    let next_income = events
+        .iter()
+        .find(|o| o.kind == "income" && !o.rule_id.starts_with("deposit:") && o.date.as_str() > today.to_string().as_str())
+        .cloned();
     let mut movements: Vec<Occurrence> = all_events.clone();
     movements.extend(ahead.iter().map(|t| Occurrence {
         rule_id: format!("tx:{}", t.id),

@@ -60,7 +60,8 @@ pub(crate) fn start_services(app: &tauri::AppHandle, db: db::Db) {
 fn spawn_scheduler(app: tauri::AppHandle) {
     std::thread::spawn(move || loop {
         let db = app.state::<db::SharedDb>();
-        match domain::recurring::materialize_due(&db, chrono::Local::now().date_naive()) {
+        let today = chrono::Local::now().date_naive();
+        match domain::recurring::materialize_due(&db, today).and_then(|n| Ok(n + domain::deposits::materialize_due(&db, today)?)) {
             Ok(0) => {}
             Ok(n) => {
                 let _ = app.emit("ledger-changed", n);
@@ -123,6 +124,7 @@ pub fn run() {
             commands::upsert_category,
             commands::move_category,
             commands::place_category,
+            commands::reorder_accounts,
             commands::list_counterparties,
             commands::list_transactions,
             commands::transaction_totals,
@@ -153,6 +155,13 @@ pub fn run() {
             commands::upsert_debt,
             commands::delete_debt,
             commands::record_debt_payment,
+            commands::list_deposits,
+            commands::upsert_deposit,
+            commands::delete_deposit,
+            commands::renew_deposit,
+            commands::deposit_close_preview,
+            commands::close_deposit,
+            commands::reopen_deposit,
             commands::list_goals,
             commands::upsert_goal,
             commands::delete_goal,

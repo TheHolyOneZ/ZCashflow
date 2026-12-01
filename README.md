@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.9](#-whats-new-in-189)
+- [What's new in 1.8.10](#-whats-new-in-1810)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,15 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.9
+## 🆕 What's new in 1.8.10
+
+- **Deposits with interest** (#52) – *Accounts → Deposits → New deposit*: pick the deposit account, the rate per year and when interest is paid (monthly, quarterly, yearly or at the end). ZCashflow books the interest on each payment date, calculated day by day from the balance. With *Add interest to the deposit* it is capitalized, otherwise it goes to another account. Upcoming interest shows up in the Outlook.
+- **Extend or close a deposit early** (#52) – *Extend* starts a new term from the end date with its own rate. *Close early* recalculates the whole term at the rate for early closure, often 0 %, books the difference and shows it before you confirm. *Reopen* undoes it.
+- **Your own account order** (#53) – drag an account on the *Accounts* page by its handle, or use *Move up* / *Move down* in the right-click menu. The order is used in every account list and syncs to your other devices.
+
+Database migration 011 adds deposits and the account order. 1.8.9 and older 1.7/1.8 devices still sync, but they keep the old account order and don't show deposits. Interest booked on an updated device reaches them as normal income.
+
+### 1.8.9
 
 - **Thousands separators while typing** (#50) – optional, under *Settings → Amounts & transactions*: amounts like *1.250.000* are easy to read as you enter them.
 - **Pick a description in the search** (#51) – optional, same place: the Transactions search lists matching descriptions, and picking *Uber home* shows only *Uber home*, not *Uber office* or *Uber park*.
@@ -282,6 +290,8 @@ See [changelog.md](changelog.md) for the full change list.
 
 ### 🏦 Accounts
 - Checking, cash, savings, credit card, other – multiple currencies
+- **Your own order** by drag & drop or *Move up* / *Move down*, used in every account list
+- **Deposits with interest** – monthly, quarterly, yearly or at the end, capitalized or paid to another account, booked automatically and shown in the Outlook. *Extend* adds a new term, *Close early* recalculates at the closing rate
 - *Where your money is* distribution bar
 - **Correct balance** (pencil icon): enter the balance shown by your bank, including zero or a negative balance – earlier entries become history and later transactions continue to update it
 
@@ -681,7 +691,7 @@ You don't need every toolchain locally – GitHub builds everything:
   - *Actions → Build → Run workflow* builds selected platforms as artifacts.
   - Pushing a version tag builds **all** platforms and creates a **draft release** with consistently named files and `SHA256SUMS.txt`:
     ```sh
-    git tag v1.8.9 && git push origin v1.8.9
+    git tag v1.8.10 && git push origin v1.8.10
     ```
   - Android signing uses the repository secrets `ANDROID_KEYSTORE_B64` (base64 of the keystore) and `ANDROID_KEY_PASSWORD`.
 
