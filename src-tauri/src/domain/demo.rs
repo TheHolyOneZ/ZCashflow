@@ -1,7 +1,7 @@
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use rusqlite::params;
 
-use super::{accounts, budgets, debts, goals, recurring, transactions};
+use super::{accounts, budgets, debts, deposits, goals, recurring, transactions};
 use crate::db::{det_id, get_meta, set_meta, Db};
 use crate::error::{AppError, AppResult};
 
@@ -331,6 +331,25 @@ pub fn load_in(db: &Db, today: NaiveDate, lang: &str) -> AppResult<()> {
     tx.commit()?;
     drop(conn);
     recurring::materialize_due(db, today)?;
+    let deposit = deposits::upsert(
+        db,
+        deposits::DepositInput {
+            id: None,
+            name: t("Tagesgeld Zinsen", "Savings interest").into(),
+            account_id: savings.clone(),
+            payout_account_id: None,
+            category_id: Some(cat(db, "other_income")),
+            rate_ppm: 22_500,
+            every: "month".into(),
+            start_on: (today - Duration::days(200)).to_string(),
+            first_payment_on: None,
+            end_on: None,
+            note: None,
+            backfill: true,
+        },
+        today,
+    )?;
+    record(db, "deposits", &deposit.id)?;
     Ok(())
 }
 
@@ -354,7 +373,14 @@ pub fn clear(db: &Db) -> AppResult<usize> {
         if table == "goals" {
             tx.execute("UPDATE goal_allocations SET deleted = 1, updated_hlc = ?2 WHERE goal_id = ?1", params![id, db.hlc.tick()])?;
         }
-        if matches!(table.as_str(), "accounts" | "categories" | "recurring_rules" | "debts" | "goals" | "budgets" | "transactions") {
+        if table == "deposits" {
+            let prefix = format!("deposit:{id}:");
+            n += tx.execute(
+                "UPDATE transactions SET deleted = 1, updated_hlc = ?3 WHERE deleted = 0 AND substr(occurrence_key, 1, ?1) = ?2",
+                params![prefix.len() as i64, prefix, db.hlc.tick()],
+            )?;
+        }
+        if matches!(table.as_str(), "accounts" | "categories" | "recurring_rules" | "debts" | "goals" | "budgets" | "deposits" | "transactions") {
             n += tx.execute(&format!("UPDATE {table} SET deleted = 1, updated_hlc = ?2 WHERE id = ?1 AND deleted = 0"), params![id, db.hlc.tick()])?;
         }
     }
@@ -391,6 +417,7 @@ mod tests {
         put("upcoming_0", j(&recurring::occurrences(&conn, today, today).unwrap()));
         put("upcoming_14", j(&recurring::occurrences(&conn, today, today + Duration::days(14)).unwrap()));
         put("list_debts", j(&debts::list(&conn, today).unwrap()));
+        put("list_deposits", j(&deposits::list(&conn, today).unwrap()));
         put("list_goals", j(&goals::list(&conn, today).unwrap()));
         put("list_budgets", j(&budgets::list(&conn, today).unwrap()));
         for d in [30, 90, 180, 365] {
@@ -463,6 +490,7 @@ mod tests {
         assert_eq!(left.iter().map(|t| t.id.clone()).collect::<Vec<_>>(), vec![mine.id]);
         assert_eq!(accounts::list(&db.conn()).unwrap().len(), 1);
         assert!(recurring::list(&db.conn(), today).unwrap().is_empty());
+        assert!(deposits::list(&db.conn(), today).unwrap().is_empty());
         assert!(!is_loaded(&db).unwrap());
     }
 }

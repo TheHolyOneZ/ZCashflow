@@ -58,6 +58,14 @@ export const useRecurring = () => useQuery({ queryKey: ["recurring"], queryFn: p
 export const useUpcoming = (days: number) =>
   useQuery({ queryKey: ["upcoming", days], queryFn: () => planning.upcoming(days), refetchInterval: 60_000 });
 export const useDebts = () => useQuery({ queryKey: ["debts"], queryFn: planning.listDebts });
+export const useDeposits = () => useQuery({ queryKey: ["deposits"], queryFn: planning.listDeposits });
+export const useDepositClosePreview = (id: string, on: string, ratePpm: number | null) =>
+  useQuery({
+    queryKey: ["depositClosePreview", id, on, ratePpm],
+    queryFn: () => planning.depositClosePreview(id, on, ratePpm!),
+    enabled: ratePpm !== null && !!on,
+    retry: false,
+  });
 export const useGoals = () => useQuery({ queryKey: ["goals"], queryFn: planning.listGoals });
 export const useGoalAllocations = (goalId: string | undefined) =>
   useQuery({

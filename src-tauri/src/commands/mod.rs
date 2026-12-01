@@ -76,6 +76,11 @@ pub fn move_category(db: State<SharedDb>, id: String, parent_id: Option<String>)
 }
 
 #[tauri::command]
+pub fn reorder_accounts(db: State<SharedDb>, order: Vec<String>) -> AppResult<Vec<Account>> {
+    accounts::reorder(&db, &order)
+}
+
+#[tauri::command]
 pub fn place_category(db: State<SharedDb>, id: String, parent_id: Option<String>, order: Vec<String>) -> AppResult<Category> {
     categories::place(&db, &id, parent_id.as_deref().filter(|p| !p.is_empty()), &order)
 }
@@ -148,6 +153,7 @@ pub fn period_summary(db: State<SharedDb>, from: String, to: String, currency: S
 use crate::domain::{
     budgets::{self as budgets_dom, Budget, BudgetInput},
     debts::{self as debts_dom, Debt, DebtInput},
+    deposits::{self as deposits_dom, ClosePreview, Deposit, DepositInput},
     export,
     forecast::{self as forecast_dom, Forecast, MonthPreview},
     goals::{self as goals_dom, Allocation, Goal, GoalInput},
@@ -251,7 +257,42 @@ pub fn upcoming(db: State<SharedDb>, days: i64) -> AppResult<Vec<Occurrence>> {
 
 #[tauri::command]
 pub fn run_scheduler(db: State<SharedDb>) -> AppResult<usize> {
-    recurring_dom::materialize_due(&db, today())
+    Ok(recurring_dom::materialize_due(&db, today())? + deposits_dom::materialize_due(&db, today())?)
+}
+
+#[tauri::command]
+pub fn list_deposits(db: State<SharedDb>) -> AppResult<Vec<Deposit>> {
+    deposits_dom::list(&db.conn(), today())
+}
+
+#[tauri::command]
+pub fn upsert_deposit(db: State<SharedDb>, input: DepositInput) -> AppResult<Deposit> {
+    deposits_dom::upsert(&db, input, today())
+}
+
+#[tauri::command]
+pub fn delete_deposit(db: State<SharedDb>, id: String) -> AppResult<()> {
+    deposits_dom::delete(&db, &id)
+}
+
+#[tauri::command]
+pub fn renew_deposit(db: State<SharedDb>, id: String, end_on: String, rate_ppm: i64) -> AppResult<Deposit> {
+    deposits_dom::renew(&db, &id, &end_on, rate_ppm, today())
+}
+
+#[tauri::command]
+pub fn deposit_close_preview(db: State<SharedDb>, id: String, on: String, rate_ppm: i64) -> AppResult<ClosePreview> {
+    deposits_dom::close_preview(&db.conn(), &id, &on, rate_ppm, today())
+}
+
+#[tauri::command]
+pub fn close_deposit(db: State<SharedDb>, id: String, on: String, rate_ppm: i64) -> AppResult<Deposit> {
+    deposits_dom::close(&db, &id, &on, rate_ppm, today())
+}
+
+#[tauri::command]
+pub fn reopen_deposit(db: State<SharedDb>, id: String) -> AppResult<Deposit> {
+    deposits_dom::reopen(&db, &id, today())
 }
 
 #[tauri::command]

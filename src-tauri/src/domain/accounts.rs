@@ -75,7 +75,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Account>> {
 }
 
 pub fn list_as_of(conn: &Connection, today: NaiveDate) -> AppResult<Vec<Account>> {
-    let mut stmt = conn.prepare(&format!("{SELECT} ORDER BY a.archived, a.created_at"))?;
+    let mut stmt = conn.prepare(&format!("{SELECT} ORDER BY a.archived, a.sort_order IS NULL, a.sort_order, a.created_at"))?;
     let rows = stmt.query_map(named_params! { ":today": today.to_string() }, from_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -152,6 +152,20 @@ pub fn set_balance(db: &Db, id: &str, balance_minor: i64, today: &str) -> AppRes
     get_as_of(&conn, id, on)
 }
 
+pub fn reorder(db: &Db, order: &[String]) -> AppResult<Vec<Account>> {
+    let mut conn = db.conn();
+    let tx = conn.transaction()?;
+    let hlc = db.hlc.tick();
+    for (i, id) in order.iter().enumerate() {
+        tx.execute(
+            "UPDATE accounts SET sort_order = ?2, updated_hlc = ?3 WHERE id = ?1 AND deleted = 0 AND sort_order IS NOT ?2",
+            params![id, i as i64, hlc],
+        )?;
+    }
+    tx.commit()?;
+    list(&conn)
+}
+
 pub fn delete(db: &Db, id: &str) -> AppResult<()> {
     let conn = db.conn();
     let used: i64 = conn.query_row(
@@ -162,6 +176,14 @@ pub fn delete(db: &Db, id: &str) -> AppResult<()> {
     if used > 0 {
         return Err(AppError::Invalid("account has transactions; archive it instead".into()));
     }
+    let deposits: i64 = conn.query_row(
+        "SELECT count(*) FROM deposits WHERE deleted = 0 AND (account_id = ?1 OR payout_account_id = ?1)",
+        [id],
+        |r| r.get(0),
+    )?;
+    if deposits > 0 {
+        return Err(AppError::Invalid("account is used by a deposit; delete the deposit first".into()));
+    }
     let n = conn.execute(
         "UPDATE accounts SET deleted = 1, updated_hlc = ?2 WHERE id = ?1 AND deleted = 0",
         params![id, db.hlc.tick()],
@@ -170,4 +192,59 @@ pub fn delete(db: &Db, id: &str) -> AppResult<()> {
         return Err(AppError::NotFound(format!("account {id}")));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn add(db: &Db, name: &str) -> String {
+        upsert(
+            db,
+            AccountInput { id: None, name: name.into(), kind: "checking".into(), currency: "EUR".into(), opening_minor: 0, color: None, archived: false },
+        )
+        .unwrap()
+        .id
+    }
+
+    fn names(db: &Db) -> Vec<String> {
+        list(&db.conn()).unwrap().into_iter().map(|a| a.name).collect()
+    }
+
+    #[test]
+    fn keeps_creation_order_until_reordered() {
+        let db = Db::open_in_memory().unwrap();
+        let cash = list(&db.conn()).unwrap()[0].id.clone();
+        let card = add(&db, "Card");
+        let savings = add(&db, "Savings");
+        assert_eq!(names(&db), ["Cash", "Card", "Savings"]);
+
+        reorder(&db, &[savings.clone(), cash.clone(), card.clone()]).unwrap();
+        assert_eq!(names(&db), ["Savings", "Cash", "Card"]);
+
+        add(&db, "Invest");
+        assert_eq!(names(&db), ["Savings", "Cash", "Card", "Invest"], "new accounts go to the end");
+
+        let a = get(&db.conn(), &cash).unwrap();
+        upsert(
+            &db,
+            AccountInput { id: Some(cash), name: a.name, kind: a.kind, currency: a.currency, opening_minor: 0, color: None, archived: true },
+        )
+        .unwrap();
+        assert_eq!(names(&db), ["Savings", "Card", "Invest", "Cash"], "archived accounts stay at the bottom");
+    }
+
+    #[test]
+    fn reorder_only_touches_rows_that_move() {
+        let db = Db::open_in_memory().unwrap();
+        let cash = list(&db.conn()).unwrap()[0].id.clone();
+        let card = add(&db, "Card");
+        reorder(&db, &[cash.clone(), card.clone()]).unwrap();
+        let hlc = |id: &str| -> String {
+            db.conn().query_row("SELECT updated_hlc FROM accounts WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+        };
+        let before = (hlc(&cash), hlc(&card));
+        reorder(&db, &[cash.clone(), card.clone()]).unwrap();
+        assert_eq!((hlc(&cash), hlc(&card)), before);
+    }
 }

@@ -17,6 +17,7 @@ pub const TABLES: &[(&str, &str)] = &[
     ("debts", "id"),
     ("goals", "id"),
     ("budgets", "id"),
+    ("deposits", "id"),
     ("transactions", "id"),
     ("notes", "id"),
     ("attachments", "id"),
@@ -233,6 +234,52 @@ mod tests {
         let (rows, upto, _) = changes_since(&from.conn(), *cursor, 10_000).unwrap();
         *cursor = upto;
         apply(to, &rows, None).unwrap()
+    }
+
+    #[test]
+    fn deposits_and_account_order_reach_the_other_device() {
+        use crate::domain::deposits;
+        let a = Db::open_in_memory().unwrap();
+        let b = Db::open_in_memory().unwrap();
+        let (mut ca, mut cb) = (0, 0);
+        sync(&a, &b, &mut ca);
+        sync(&b, &a, &mut cb);
+        let cash = accounts::list(&a.conn()).unwrap()[0].id.clone();
+        let savings = accounts::upsert(
+            &a,
+            accounts::AccountInput { id: None, name: "Savings".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false },
+        )
+        .unwrap()
+        .id;
+        accounts::reorder(&a, &[savings.clone(), cash.clone()]).unwrap();
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 3, 1).unwrap();
+        let dep = deposits::upsert(
+            &a,
+            deposits::DepositInput {
+                id: None,
+                name: "Deposit".into(),
+                account_id: savings.clone(),
+                payout_account_id: None,
+                category_id: None,
+                rate_ppm: 50_000,
+                every: "month".into(),
+                start_on: "2026-01-01".into(),
+                first_payment_on: None,
+                end_on: None,
+                note: None,
+                backfill: true,
+            },
+            today,
+        )
+        .unwrap();
+        assert_eq!(dep.payment_count, 2);
+        sync(&a, &b, &mut ca);
+
+        let order: Vec<String> = accounts::list(&b.conn()).unwrap().into_iter().map(|x| x.id).collect();
+        assert_eq!(order, [savings, cash]);
+        let on_b = deposits::get(&b.conn(), &dep.id, today).unwrap();
+        assert_eq!((on_b.interest_minor, on_b.payment_count), (dep.interest_minor, 2));
+        assert_eq!(deposits::materialize_due(&b, today).unwrap(), 0, "the other device doesn't book the same interest again");
     }
 
     #[test]

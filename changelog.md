@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.10
+
+### Added
+
+- Accounts can be put in any order (#53). Drag an account on the *Accounts* page by its handle onto the upper or lower half of another one, or use *Move up* / *Move down* in the right-click menu. The order is used in every account list and picker and syncs to paired devices. Accounts you haven't moved keep the order they were created in, and archived accounts stay at the bottom.
+- Deposits with interest (#52). *Accounts → Deposits → New deposit* takes the deposit account, the rate per year, when interest is paid (monthly, quarterly, yearly or at the end), the start date, an optional end date and an optional first payment date. ZCashflow books the interest on each payment date as income, calculated day by day from the account balance, so top-ups and withdrawals count from the day they happen. With *Add interest to the deposit* on, the interest is capitalized and earns interest itself, otherwise it's paid to another account in the same currency. Upcoming interest is part of the Outlook, and accounts with a running deposit show their rate.
+- *Extend* starts a new term on the end date with its own rate (#52). The earlier term stays listed under *Ended*.
+- *Close early* recalculates the interest of the whole term at the rate for early closure, often 0 %, and books the difference on the closing date (#52). The dialog shows the interest booked so far, the recalculated interest and the difference before you confirm. *Reopen* undoes it.
+- A deposit started in the past can book its earlier interest payments too (*Book past interest payments too*). Off by default, for balances that already include them.
+
+### Notes
+
+- Database migration 011 adds deposits and the account order. The sync schema stays compatible: 1.8.9 and older 1.7/1.8 devices still sync, but they keep the old account order and don't show deposits. Interest booked on an updated device reaches them as normal income.
+- Interest uses the actual number of days in the year (365 or 366). Taxes on interest aren't deducted. A booked interest payment can be edited like any other transaction, and later payments are calculated from the corrected balance.
+
 ## 1.8.9
 
 ### Added

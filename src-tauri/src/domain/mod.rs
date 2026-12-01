@@ -6,6 +6,7 @@ pub mod category_io;
 pub mod counterparties;
 pub mod currency;
 pub mod debts;
+pub mod deposits;
 pub mod demo;
 pub mod export;
 pub mod forecast;

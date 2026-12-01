@@ -1,8 +1,9 @@
 import type { ReactElement } from "react";
-import { Archive, Pencil, Trash2, Plus, Scale } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, GripVertical, Pencil, Trash2, Plus, Scale } from "lucide-react";
 import { BalanceDialog } from "./BalanceDialog";
+import { Deposits } from "./Deposits";
 import { RowMenu, type MenuEntry } from "@/components/ui/context-menu";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -25,7 +26,10 @@ import { activeLocale, displayName } from "@/lib/i18n";
 import { currencyItems } from "@/lib/currencies";
 import { minorToInput } from "@/lib/money";
 import { formatDay } from "@/lib/dates";
-import { useAccounts, useAppInfo, useAppMutation } from "@/lib/queries";
+import { cn } from "@/lib/cn";
+import { formatRate } from "@/lib/rate";
+import { moveId, sameOrder, shiftId, type DropSide } from "@/lib/reorder";
+import { useAccounts, useAppInfo, useAppMutation, useDeposits } from "@/lib/queries";
 
 const KIND_ICON: Record<AccountKind, string> = {
   cash: "banknote",
@@ -35,12 +39,99 @@ const KIND_ICON: Record<AccountKind, string> = {
   other: "coins",
 };
 
+interface DragState {
+  id: string;
+  x: number;
+  y: number;
+  over: string | null;
+  side: DropSide;
+}
+
+function useAccountDrag(accounts: Account[], onDrop: (a: Account, target: string, side: DropSide) => void) {
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const cleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanup.current?.(), []);
+
+  const start = useCallback(
+    (e: ReactPointerEvent, a: Account) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const origin = { x: e.clientX, y: e.clientY };
+      const scroller = (e.currentTarget as HTMLElement).closest("main");
+      let active = false;
+      let target: string | null = null;
+      let side: DropSide = "before";
+      const move = (ev: PointerEvent) => {
+        if (!active && Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) < 5) return;
+        active = true;
+        const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-account-drop]");
+        const raw = el?.dataset.accountDrop ?? null;
+        const other = raw ? accounts.find((x) => x.id === raw) : undefined;
+        target = other && other.id !== a.id && other.archived === a.archived ? other.id : null;
+        if (el && target) {
+          const r = el.getBoundingClientRect();
+          side = ev.clientY - r.top < r.height / 2 ? "before" : "after";
+        }
+        setDrag({ id: a.id, x: ev.clientX, y: ev.clientY, over: target, side });
+        if (scroller) {
+          const r = scroller.getBoundingClientRect();
+          if (ev.clientY < r.top + 56) scroller.scrollBy(0, -14);
+          else if (ev.clientY > r.bottom - 56) scroller.scrollBy(0, 14);
+        }
+      };
+      const stop = (drop: boolean) => {
+        cleanup.current?.();
+        setDrag(null);
+        if (drop && active && target) onDrop(a, target, side);
+      };
+      const up = () => stop(true);
+      const cancel = () => stop(false);
+      const key = (ev: KeyboardEvent) => ev.key === "Escape" && cancel();
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+      window.addEventListener("keydown", key);
+      cleanup.current = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
+        window.removeEventListener("keydown", key);
+        cleanup.current = null;
+      };
+    },
+    [accounts, onDrop],
+  );
+  return { drag, start };
+}
+
 export function AccountsPage() {
   const { t } = useTranslation();
+  const loc = activeLocale();
   const accounts = useAccounts().data ?? [];
+  const deposits = useDeposits().data ?? [];
   const currency = useAppInfo().data?.mainCurrency ?? "EUR";
   const [edit, setEdit] = useState<{ account?: Account } | null>(null);
   const [correct, setCorrect] = useState<{ only?: string } | null>(null);
+  const reorder = useAppMutation(api.reorderAccounts, { success: t("accounts.moved") });
+
+  const group = useCallback((archived: boolean) => accounts.filter((a) => a.archived === archived).map((a) => a.id), [accounts]);
+  const apply = useCallback(
+    (a: Account, next: string[] | null) => {
+      if (!next || sameOrder(next, group(a.archived))) return;
+      reorder.mutate(a.archived ? [...group(false), ...next] : [...next, ...group(true)]);
+    },
+    [group, reorder],
+  );
+  const onDrop = useCallback(
+    (a: Account, target: string, side: DropSide) => apply(a, moveId(group(a.archived), a.id, target, side)),
+    [apply, group],
+  );
+  const { drag, start } = useAccountDrag(accounts, onDrop);
+  const dragged = drag ? accounts.find((a) => a.id === drag.id) : undefined;
+  const rateOf = new Map(
+    deposits.filter((d) => d.status === "active").map((d) => [d.accountId, d.ratePpm] as const),
+  );
 
   const active = accounts.filter((a) => !a.archived);
   const total = active.filter((a) => a.currency === currency).reduce((s, a) => s + a.balanceMinor, 0);
@@ -49,7 +140,7 @@ export function AccountsPage() {
     .reduce((s, a) => s + a.balanceMinor, 0);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", drag && "cursor-grabbing select-none")}>
       <PageHeader
         title={t("nav.accounts")}
         subtitle={t("accounts.subtitle")}
@@ -77,31 +168,91 @@ export function AccountsPage() {
       <Distribution accounts={active.filter((a) => a.currency === currency)} currency={currency} />
       <Card className="overflow-hidden">
         <ul className="divide-y divide-border">
-          {accounts.map((a) => (
-            <AccountMenu key={a.id} account={a} onEdit={() => setEdit({ account: a })} onCorrect={() => setCorrect({ only: a.id })}>
-            <li>
-              <button
-                type="button"
-                onClick={() => setEdit({ account: a })}
-                className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 active:scale-100 ${a.archived ? "opacity-55" : ""}`}
+          {accounts.map((a) => {
+            const ids = group(a.archived);
+            const shift = (by: -1 | 1) => {
+              const next = shiftId(ids, a.id, by);
+              return next ? () => apply(a, next) : undefined;
+            };
+            const dropSide = drag?.over === a.id ? drag.side : null;
+            const rate = rateOf.get(a.id);
+            return (
+              <AccountMenu
+                key={a.id}
+                account={a}
+                onEdit={() => setEdit({ account: a })}
+                onCorrect={() => setCorrect({ only: a.id })}
+                onMoveUp={shift(-1)}
+                onMoveDown={shift(1)}
               >
-                <IconTile icon={KIND_ICON[a.kind]} color={a.color ?? "var(--accent)"} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">{displayName(a)}</span>
-                    {a.archived && <Badge>{t("common.archived")}</Badge>}
-                  </div>
-                  <div className="text-[12px] text-muted">
-                    {t(`account.kinds.${a.kind}`)} · {a.currency}
-                  </div>
-                </div>
-                <Money minor={a.balanceMinor} currency={a.currency} tone="auto" className="font-semibold" />
-              </button>
-            </li>
-            </AccountMenu>
-          ))}
+                <li data-account-drop={a.id} className={cn("relative flex items-center pl-1 hover:bg-surface-2", drag?.id === a.id && "opacity-40")}>
+                  {dropSide && (
+                    <span
+                      className={cn(
+                        "pointer-events-none absolute right-3 left-3 h-0.5 rounded-full bg-accent",
+                        dropSide === "before" ? "-top-px" : "-bottom-px",
+                      )}
+                    />
+                  )}
+                  {ids.length > 1 && (
+                    <span
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={t("categories.dragHandle")}
+                      onPointerDown={(e) => start(e, a)}
+                      className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted/50 hover:bg-surface hover:text-fg active:cursor-grabbing"
+                    >
+                      <GripVertical className="size-4" />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEdit({ account: a })}
+                    className={cn(
+                      "flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 text-left active:scale-100",
+                      ids.length > 1 ? "pl-1" : "pl-3",
+                      a.archived && "opacity-55",
+                    )}
+                  >
+                    <IconTile icon={KIND_ICON[a.kind]} color={a.color ?? "var(--accent)"} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium">{displayName(a)}</span>
+                        {a.archived && <Badge>{t("common.archived")}</Badge>}
+                        {rate !== undefined && (
+                          <Badge tone="income" className="hidden sm:inline-flex">
+                            {t("deposits.perYear", { rate: formatRate(rate, loc) })}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-[12px] text-muted">
+                        {t(`account.kinds.${a.kind}`)} · {a.currency}
+                      </div>
+                    </div>
+                    <Money minor={a.balanceMinor} currency={a.currency} tone="auto" className="font-semibold" />
+                  </button>
+                </li>
+              </AccountMenu>
+            );
+          })}
         </ul>
       </Card>
+      {accounts.length > 1 && (
+        <p className="-mt-1 flex items-center gap-1.5 text-[12px] text-muted">
+          <GripVertical className="size-3.5 shrink-0" />
+          {t("accounts.dragHint")}
+        </p>
+      )}
+      <Deposits />
+      {drag && dragged && (
+        <div
+          className="pointer-events-none fixed z-[90] flex items-center gap-2 rounded-xl border border-accent/50 bg-surface px-3 py-2 text-[13px] font-medium shadow-2xl"
+          style={{ left: drag.x + 14, top: drag.y + 10 }}
+        >
+          <IconTile icon={KIND_ICON[dragged.kind]} color={dragged.color ?? "var(--accent)"} className="size-6 rounded-md" iconClassName="size-3.5" />
+          {displayName(dragged)}
+        </div>
+      )}
       <BalanceDialog open={!!correct} onOpenChange={(o) => !o && setCorrect(null)} only={correct?.only} />
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.account ? t("accounts.edit") : t("accounts.new")}>
         {edit && <AccountForm key={edit.account?.id ?? "new"} account={edit.account} onDone={() => setEdit(null)} />}
@@ -236,11 +387,15 @@ function AccountMenu({
   account: a,
   onEdit,
   onCorrect,
+  onMoveUp,
+  onMoveDown,
   children,
 }: {
   account: Account;
   onEdit: () => void;
   onCorrect: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
   children: ReactElement;
 }) {
   const { t } = useTranslation();
@@ -261,6 +416,8 @@ function AccountMenu({
   const items: MenuEntry[] = [
     { label: t("common.edit"), icon: Pencil, onSelect: onEdit },
     { label: t("balance.title"), icon: Scale, onSelect: onCorrect },
+    ...(onMoveUp ? [{ label: t("categories.moveUp"), icon: ArrowUp, onSelect: onMoveUp }] : []),
+    ...(onMoveDown ? [{ label: t("categories.moveDown"), icon: ArrowDown, onSelect: onMoveDown }] : []),
     { label: a.archived ? t("menu.unarchive") : t("common.archive"), icon: Archive, onSelect: () => archive.mutate(undefined) },
     "separator",
     { label: t("common.delete"), icon: Trash2, danger: true, confirm: true, onSelect: () => del.mutate(a.id) },
