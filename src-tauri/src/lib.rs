@@ -165,6 +165,7 @@ pub fn run() {
             commands::list_goals,
             commands::upsert_goal,
             commands::delete_goal,
+            commands::spend_goal,
             commands::allocate_goal,
             commands::goal_allocations,
             commands::list_budgets,

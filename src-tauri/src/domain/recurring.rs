@@ -120,9 +120,14 @@ pub struct RecurringRule {
     pub next_on: Option<String>,
     pub monthly_minor: i64,
     pub posted_count: u32,
+    pub skipped_count: u32,
 }
 
 impl RecurringRule {
+    pub fn once(&self) -> bool {
+        self.max_count == Some(1)
+    }
+
     pub fn schedule(&self) -> Schedule {
         Schedule {
             freq: Freq::parse(&self.freq).unwrap_or(Freq::Monthly),
@@ -173,7 +178,8 @@ const SELECT: &str = "
            r.max_count, r.auto_post, coalesce(r.post_from, r.start_on), r.note,
            (SELECT d.id FROM debts d WHERE d.recurring_rule_id = r.id AND d.deleted = 0 LIMIT 1),
            (SELECT count(*) FROM transactions t WHERE t.recurring_rule_id = r.id AND t.deleted = 0),
-           r.occurred_time
+           r.occurred_time,
+           (SELECT count(*) FROM recurring_skips s WHERE s.rule_id = r.id AND s.deleted = 0)
     FROM recurring_rules r
     LEFT JOIN counterparties c ON c.id = r.counterparty_id
     WHERE r.deleted = 0";
@@ -201,6 +207,7 @@ fn from_row(r: &Row) -> rusqlite::Result<RecurringRule> {
         note: r.get(17)?,
         debt_id: r.get(18)?,
         posted_count: r.get(19)?,
+        skipped_count: r.get(21)?,
         next_on: None,
         monthly_minor: 0,
     })
@@ -209,7 +216,7 @@ fn from_row(r: &Row) -> rusqlite::Result<RecurringRule> {
 fn enrich(mut rule: RecurringRule, today: NaiveDate) -> RecurringRule {
     let s = rule.schedule();
     rule.next_on = s.next_on_or_after(today).map(|d| d.to_string());
-    rule.monthly_minor = if rule.next_on.is_some() { s.monthly_equivalent(rule.amount_minor) } else { 0 };
+    rule.monthly_minor = if rule.next_on.is_some() && !rule.once() { s.monthly_equivalent(rule.amount_minor) } else { 0 };
     rule
 }
 
@@ -344,6 +351,7 @@ pub struct Occurrence {
     pub auto_post: bool,
 
     pub overdue: bool,
+    pub planned: bool,
 }
 
 fn handled_keys(conn: &Connection) -> AppResult<HashSet<String>> {
@@ -383,6 +391,7 @@ pub fn occurrences(conn: &Connection, today: NaiveDate, to: NaiveDate) -> AppRes
                 debt_id: rule.debt_id.clone(),
                 auto_post: rule.auto_post,
                 overdue: d <= today,
+                planned: rule.once(),
             });
         }
     }
@@ -390,13 +399,13 @@ pub fn occurrences(conn: &Connection, today: NaiveDate, to: NaiveDate) -> AppRes
     Ok(out)
 }
 
-fn post(db: &Db, conn: &Connection, rule: &RecurringRule, on: NaiveDate, amount_minor: i64) -> AppResult<String> {
+fn post(db: &Db, conn: &Connection, rule: &RecurringRule, on: NaiveDate, amount_minor: i64, booked_on: NaiveDate) -> AppResult<String> {
     let key = occurrence_key(&rule.id, on);
     let input = transactions::TransactionInput {
         kind: rule.kind.clone(),
         amount_minor,
         currency: Some(rule.currency.clone()),
-        occurred_on: on.to_string(),
+        occurred_on: booked_on.to_string(),
         occurred_time: rule.occurred_time.clone(),
         account_id: rule.account_id.clone(),
         to_account_id: rule.to_account_id.clone(),
@@ -441,7 +450,7 @@ fn materialize_until(db: &Db, today: NaiveDate, now: Option<chrono::NaiveTime>) 
     for rule in rules.iter().filter(|r| r.auto_post) {
         for d in rule.schedule().between(date(&rule.post_from), today) {
             if !handled.contains(&occurrence_key(&rule.id, d)) && !not_yet(rule, d) {
-                post(db, &tx, rule, d, rule.amount_minor)?;
+                post(db, &tx, rule, d, rule.amount_minor, d)?;
                 posted += 1;
             }
         }
@@ -450,12 +459,26 @@ fn materialize_until(db: &Db, today: NaiveDate, now: Option<chrono::NaiveTime>) 
     Ok(posted)
 }
 
-pub fn confirm(db: &Db, rule_id: &str, on: &str, amount_minor: Option<i64>, today: NaiveDate) -> AppResult<String> {
+pub fn confirm(
+    db: &Db,
+    rule_id: &str,
+    on: &str,
+    amount_minor: Option<i64>,
+    booked_on: Option<&str>,
+    today: NaiveDate,
+) -> AppResult<String> {
     let on = parse_date(on, "date")?;
+    let booked_on = match booked_on {
+        Some(s) => parse_date(s, "date")?,
+        None => on,
+    };
+    if amount_minor.is_some_and(|a| a <= 0) {
+        return Err(AppError::Invalid("amount must be positive".into()));
+    }
     let mut conn = db.conn();
     let tx = conn.transaction()?;
     let rule = get(&tx, rule_id, today)?;
-    let id = post(db, &tx, &rule, on, amount_minor.unwrap_or(rule.amount_minor))?;
+    let id = post(db, &tx, &rule, on, amount_minor.unwrap_or(rule.amount_minor), booked_on)?;
     tx.commit()?;
     Ok(id)
 }
@@ -631,7 +654,7 @@ mod tests {
         assert_eq!(pending.iter().map(|o| o.date.as_str()).collect::<Vec<_>>(), ["2026-09-01", "2026-10-01"]);
         assert!(pending.iter().all(|o| o.overdue));
 
-        confirm(&db, &r.id, "2026-09-01", Some(79_000), today).unwrap();
+        confirm(&db, &r.id, "2026-09-01", Some(79_000), None, today).unwrap();
         skip(&db, &r.id, "2026-10-01").unwrap();
         assert!(occurrences(&db.conn(), today, today).unwrap().is_empty());
         let txs = transactions::list(&db.conn(), &Default::default()).unwrap();
@@ -640,5 +663,62 @@ mod tests {
 
         let upcoming = occurrences(&db.conn(), today, d("2026-12-31")).unwrap();
         assert_eq!(upcoming.iter().map(|o| o.date.as_str()).collect::<Vec<_>>(), ["2026-11-01", "2026-12-01"]);
+    }
+
+    fn planned(db: &Db, kind: &str, on: &str, amount_minor: i64, today: NaiveDate) -> RecurringRule {
+        let acc = accounts::list(&db.conn()).unwrap()[0].id.clone();
+        upsert(
+            db,
+            RecurringInput {
+                id: None,
+                title: "Parcel".into(),
+                kind: kind.into(),
+                amount_minor,
+                account_id: acc,
+                to_account_id: None,
+                category_id: None,
+                counterparty: None,
+                freq: "monthly".into(),
+                interval_n: 1,
+                start_on: on.into(),
+                end_on: None,
+                max_count: Some(1),
+                auto_post: false,
+                backfill: true,
+                occurred_time: None,
+                note: None,
+            },
+            today,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn one_time_plans_wait_for_completion() {
+        let db = Db::open_in_memory().unwrap();
+        let today = d("2026-12-04");
+        let p = planned(&db, "expense", "2026-12-20", 4_500, today);
+        assert!(p.once());
+        assert_eq!(p.next_on.as_deref(), Some("2026-12-20"));
+        assert_eq!(p.monthly_minor, 0, "a one-time plan isn't a monthly cost");
+
+        let ahead = occurrences(&db.conn(), today, d("2027-12-31")).unwrap();
+        assert_eq!(ahead.len(), 1, "it happens once");
+        assert!(ahead[0].planned && !ahead[0].auto_post);
+        assert_eq!(materialize_due(&db, d("2026-12-21")).unwrap(), 0, "it is never booked on its own");
+        assert!(transactions::list(&db.conn(), &Default::default()).unwrap().is_empty());
+
+        confirm(&db, &p.id, "2026-12-20", Some(4_200), Some("2026-12-04"), today).unwrap();
+        let txs = transactions::list(&db.conn(), &Default::default()).unwrap();
+        assert_eq!((txs[0].occurred_on.as_str(), txs[0].amount_minor), ("2026-12-04", 4_200), "booked on the day it was done");
+        assert!(occurrences(&db.conn(), today, d("2027-12-31")).unwrap().is_empty());
+        assert_eq!(get(&db.conn(), &p.id, today).unwrap().posted_count, 1);
+
+        let late = planned(&db, "expense", "2026-11-30", 1_000, today);
+        let due = occurrences(&db.conn(), today, today).unwrap();
+        assert_eq!(due.iter().map(|o| (o.rule_id.as_str(), o.overdue)).collect::<Vec<_>>(), [(late.id.as_str(), true)]);
+        skip(&db, &late.id, "2026-11-30").unwrap();
+        assert_eq!(get(&db.conn(), &late.id, today).unwrap().skipped_count, 1);
+        assert!(confirm(&db, &late.id, "2026-11-30", Some(0), None, today).is_err());
     }
 }

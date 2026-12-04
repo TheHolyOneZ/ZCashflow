@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.11
+
+### Added
+
+- One-time plans (#59). *Outlook → One-time plans → New plan* takes a single income or expense you expect, such as a cash-on-delivery order or a refund, with amount, expected date, account, category and description. It counts in the balance forecast, the month plan and the payment calendar, marked *Planned*, but it doesn't change any balance. *Mark as done* books it as a normal transaction with the date and amount you enter, early or late. *Edit* moves it to another date, *Delete* cancels it. One-time plans aren't listed with the recurring payments, aren't counted as monthly fixed costs and aren't used as the next payday for *safe to spend*.
+- Credit limit for credit card accounts (#54). The account form has an optional *Credit limit*. The account list then shows a bar with the used share, the credit still available and the limit, and turns red when the card is over its limit. Changing the limit doesn't touch the balance or the history.
+- Accounts can have their own icon (#55), like categories and goals. Without one they keep the icon of their type.
+- *More icons* in every icon picker (#55) opens the full icon set, about 1,900 icons, with a search by the English name (e.g. *car*, *gift*, *heart*). The icons in the picker stay as they are, and category files can use these names too.
+- A reached savings goal can be booked as a transaction (requested via the website). *Savings goals → Book as transaction* on a reached goal, or in the right-click menu of any goal, books an expense with the goal's name, the saved amount, the goal's account and a category you pick, all editable. The goal is archived afterwards, keeps its savings history and shows when it was booked and for how much.
+- 35 colors for categories, accounts and goals (#56): gray, red, orange, yellow, green, blue and purple, each in five shades from light to dark. The 13 earlier colors are part of it, and a color from an imported category file stays selectable.
+
+### Fixed
+
+- On Android and iPhone the page content scrolled under the status bar, so the clock and icons were drawn over the app (#57). The app now starts below the status bar.
+- The deposit row on narrow phones squeezed the name, rate and dates into a thin column next to the interest (#58). On phones the details now use the full width and the interest goes below them.
+
+### Notes
+
+- Database migration 012 adds the account icon and the credit limit. The sync schema stays compatible: 1.8.10 and older 1.7/1.8 devices still sync, they don't show the account icon or the limit, and editing an account there keeps both. A category icon from the full set shows as an empty circle on those devices until they're updated. One-time plans reach them as recurring payments that run once and wait for confirmation.
+- A credit card's balance stays what you owe (a negative amount), so totals and net worth don't count the limit as money. Available credit is shown next to it.
+
 ## 1.8.10
 
 ### Added

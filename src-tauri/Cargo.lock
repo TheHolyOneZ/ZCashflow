@@ -6670,7 +6670,7 @@ dependencies = [
 
 [[package]]
 name = "zcashflow"
-version = "1.8.10"
+version = "1.8.11"
 dependencies = [
  "argon2",
  "base64 0.23.1",

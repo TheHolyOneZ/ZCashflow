@@ -1,4 +1,4 @@
-import { Trash2, Minus, Pencil, PiggyBank, Plus } from "lucide-react";
+import { Trash2, Minus, Pencil, PiggyBank, Plus, ShoppingBag } from "lucide-react";
 import { RowMenu } from "@/components/ui/context-menu";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,13 +19,14 @@ import {
   SwitchRow,
 } from "@/components/ui/extra";
 import { IconPicker, IconTile } from "@/components/category-icon";
+import { AccountSelect, CategorySelect } from "@/components/selects";
 import { StatTile } from "@/components/stat-tile";
 import { planning, type Goal } from "@/lib/api";
 import { formatDay, isoDate } from "@/lib/dates";
 import { percent } from "@/lib/format";
 import { activeLocale } from "@/lib/i18n";
 import { minorToInput, parseMoney } from "@/lib/money";
-import { useAppInfo, useAppMutation, useGoalAllocations, useGoals } from "@/lib/queries";
+import { useAccounts, useAppInfo, useAppMutation, useGoalAllocations, useGoals } from "@/lib/queries";
 
 export function GoalsPage() {
   const { t } = useTranslation();
@@ -33,6 +34,7 @@ export function GoalsPage() {
   const currency = useAppInfo().data?.mainCurrency ?? "EUR";
   const [edit, setEdit] = useState<{ goal?: Goal } | null>(null);
   const [allocate, setAllocate] = useState<Goal | null>(null);
+  const [spend, setSpend] = useState<Goal | null>(null);
   const delGoal = useAppMutation(planning.deleteGoal, { success: t("common.deleted") });
 
   const active = goals.filter((g) => !g.archived);
@@ -79,12 +81,13 @@ export function GoalsPage() {
               items={[
                 { label: t("common.edit"), icon: Pencil, onSelect: () => setEdit({ goal: g }) },
                 { label: t("goals.allocate"), icon: Plus, onSelect: () => setAllocate(g), disabled: g.archived },
+                { label: t("goals.spend"), icon: ShoppingBag, onSelect: () => setSpend(g), disabled: g.archived },
                 "separator",
                 { label: t("common.delete"), icon: Trash2, danger: true, confirm: true, onSelect: () => delGoal.mutate(g.id) },
               ]}
             >
               <div className="flex [&>*]:min-w-0 [&>*]:flex-1">
-                <GoalCard goal={g} onEdit={() => setEdit({ goal: g })} onAllocate={() => setAllocate(g)} />
+                <GoalCard goal={g} onEdit={() => setEdit({ goal: g })} onAllocate={() => setAllocate(g)} onSpend={() => setSpend(g)} />
               </div>
             </RowMenu>
           ))}
@@ -102,11 +105,14 @@ export function GoalsPage() {
       >
         {allocate && <AllocateForm key={allocate.id} goal={allocate} onDone={() => setAllocate(null)} />}
       </Dialog>
+      <Dialog open={!!spend} onOpenChange={(o) => !o && setSpend(null)} title={t("goals.spend")} description={t("goals.spendHint")}>
+        {spend && <SpendForm key={spend.id} goal={spend} onDone={() => setSpend(null)} />}
+      </Dialog>
     </div>
   );
 }
 
-function GoalCard({ goal: g, onEdit, onAllocate }: { goal: Goal; onEdit: () => void; onAllocate: () => void }) {
+function GoalCard({ goal: g, onEdit, onAllocate, onSpend }: { goal: Goal; onEdit: () => void; onAllocate: () => void; onSpend: () => void }) {
   const { t } = useTranslation();
   const color = g.color ?? "var(--accent)";
   const reached = g.remainingMinor === 0;
@@ -178,11 +184,27 @@ function GoalCard({ goal: g, onEdit, onAllocate }: { goal: Goal; onEdit: () => v
         </dl>
       )}
 
+      {g.spentOn && g.spentMinor !== null && (
+        <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+          <ShoppingBag className="size-3.5" />
+          {t("goals.spentOn", { date: formatDay(g.spentOn) })}
+          <Money minor={-g.spentMinor} currency={g.currency} className="font-medium text-fg" />
+        </p>
+      )}
+
       {!g.archived && (
-        <Button onClick={onAllocate} className="mt-auto w-full justify-center">
-          <Plus className="size-4" />
-          {t("goals.allocate")}
-        </Button>
+        <div className="mt-auto flex flex-col gap-2">
+          {reached && (
+            <Button variant="primary" onClick={onSpend} className="w-full justify-center">
+              <ShoppingBag className="size-4" />
+              {t("goals.spend")}
+            </Button>
+          )}
+          <Button onClick={onAllocate} className="w-full justify-center">
+            <Plus className="size-4" />
+            {t("goals.allocate")}
+          </Button>
+        </div>
       )}
     </Card>
   );
@@ -353,6 +375,79 @@ function AllocateForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         </div>
       )}
       <FormFooter onCancel={onDone} saving={save.isPending} />
+    </form>
+  );
+}
+
+function SpendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
+  const { t } = useTranslation();
+  const accounts = (useAccounts().data ?? []).filter((a) => !a.archived);
+  const fallback = accounts.find((a) => a.currency === goal.currency) ?? accounts[0];
+  const [title, setTitle] = useState(goal.title);
+  const [accountId, setAccountId] = useState(goal.accountId ?? fallback?.id ?? "");
+  const currency = accounts.find((a) => a.id === accountId)?.currency ?? goal.currency;
+  const [amount, setAmount] = useState(
+    minorToInput(goal.savedMinor > 0 ? goal.savedMinor : goal.targetMinor, goal.currency, activeLocale()),
+  );
+  const [date, setDate] = useState(isoDate());
+  const [categoryId, setCategoryId] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const save = useAppMutation(planning.spendGoal, { success: t("goals.spent") });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const amountMinor = parseMoney(amount, currency);
+    if (amountMinor === null) {
+      setInvalid(true);
+      return;
+    }
+    try {
+      await save.mutateAsync({
+        goalId: goal.id,
+        title,
+        amountMinor,
+        occurredOn: date,
+        accountId,
+        categoryId: categoryId || null,
+        note: null,
+      });
+      onDone();
+    } catch {
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Field label={t("tx.title")} htmlFor="spend-title">
+        <Input id="spend-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem]">
+        <Field label={t("tx.amount")} htmlFor="spend-amount">
+          <MoneyInput
+            id="spend-amount"
+            autoFocus
+            value={amount}
+            currency={currency}
+            invalid={invalid}
+            onChange={(v) => {
+              setAmount(v);
+              setInvalid(false);
+            }}
+          />
+        </Field>
+        <Field label={t("tx.date")} htmlFor="spend-date">
+          <DateInput id="spend-date" required value={date} onChange={setDate} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t("tx.account")} htmlFor="spend-account">
+          <AccountSelect id="spend-account" value={accountId} onChange={setAccountId} />
+        </Field>
+        <Field label={t("tx.category")} htmlFor="spend-category">
+          <CategorySelect id="spend-category" value={categoryId} onChange={setCategoryId} kind="expense" />
+        </Field>
+      </div>
+      <FormFooter onCancel={onDone} saving={save.isPending} saveDisabled={!accountId} />
     </form>
   );
 }

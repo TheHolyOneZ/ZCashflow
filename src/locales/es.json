@@ -477,6 +477,32 @@
     "reopen": "Reabrir",
     "closedOn": "Cancelado el {{date}} al {{rate}}"
   },
+  "icons": {
+    "more": "Más iconos",
+    "title": "Todos los iconos",
+    "hint": "Se busca por el nombre en inglés, p. ej. car, gift o heart.",
+    "search": "Buscar iconos",
+    "none": "Ningún icono con ese nombre.",
+    "count_one": "{{count}} icono",
+    "count_many": "{{count}} iconos",
+    "count_other": "{{count}} iconos"
+  },
+  "planned": {
+    "title": "Planes puntuales",
+    "new": "Nuevo plan",
+    "newTitle": "Nuevo plan puntual",
+    "edit": "Editar plan puntual",
+    "dialogHint": "Un pago único que esperas, como un pedido contra reembolso o una devolución. Cuenta en la Previsión, pero no cambia ningún saldo hasta que lo registres.",
+    "emptyHint": "Nada planificado. Añade un ingreso o gasto puntual que esperas y contará en la Previsión hasta que lo registres.",
+    "on": "Previsto para el",
+    "overdue": "Vencido",
+    "done": "Marcar como hecho",
+    "doneShort": "Hecho",
+    "doneHint": "Lo registra como un movimiento normal con la fecha y el importe de abajo. Después desaparece de esta lista.",
+    "bookedOn": "Fecha del movimiento",
+    "booked": "Registrado",
+    "badge": "Previsto"
+  },
   "goals": {
     "subtitle": "Para qué ahorras – y cuánto necesitas cada mes.",
     "new": "Nueva meta",
@@ -503,7 +529,11 @@
     "withdraw": "Retirar",
     "monthlyShare": "Cantidad mensual",
     "fillUp": "Completar el resto",
-    "history": "Historial"
+    "history": "Historial",
+    "spend": "Registrar como movimiento",
+    "spendHint": "Registra lo que compraste con el ahorro como gasto y archiva la meta. El historial de ahorro se conserva.",
+    "spent": "Registrado, meta archivada",
+    "spentOn": "Registrado el {{date}}:"
   },
   "budgets": {
     "subtitle": "Límites por categoría – con proyección antes de que sea tarde.",
@@ -540,7 +570,12 @@
     "archiveHint": "Oculta, el historial se conserva",
     "distribution": "Dónde está tu dinero",
     "moved": "Orden guardado",
-    "dragHint": "Arrastra una cuenta por su asa para cambiar el orden. Se usa en todas las listas de cuentas y se sincroniza con tus otros dispositivos."
+    "dragHint": "Arrastra una cuenta por su asa para cambiar el orden. Se usa en todas las listas de cuentas y se sincroniza con tus otros dispositivos.",
+    "creditLimit": "Límite de crédito",
+    "creditLimitHint": "Muestra cuánto de la tarjeta está usado y cuánto queda disponible. No cambia el saldo.",
+    "creditOpeningHint": "En una tarjeta, introduce lo que debes como importe negativo, no el límite.",
+    "creditLine": "{{percent}} % usado · {{available}} de {{limit}} disponible",
+    "creditOver": "{{amount}} por encima del límite de {{limit}}"
   },
   "categories": {
     "subtitle": "Orden para tus movimientos – con subcategorías, colores e iconos.",

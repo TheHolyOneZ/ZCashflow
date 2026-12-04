@@ -458,6 +458,31 @@
     "reopen": "Wieder öffnen",
     "closedOn": "Aufgelöst am {{date}} zu {{rate}}"
   },
+  "icons": {
+    "more": "Weitere Symbole",
+    "title": "Alle Symbole",
+    "hint": "Gesucht wird mit dem englischen Namen, z. B. car, gift oder heart.",
+    "search": "Symbole suchen",
+    "none": "Kein Symbol mit diesem Namen.",
+    "count_one": "{{count}} Symbol",
+    "count_other": "{{count}} Symbole"
+  },
+  "planned": {
+    "title": "Einmalige Pläne",
+    "new": "Neuer Plan",
+    "newTitle": "Neuer einmaliger Plan",
+    "edit": "Einmaligen Plan bearbeiten",
+    "dialogHint": "Eine einzelne Zahlung, die du erwartest, etwa eine Nachnahme oder eine Erstattung. Sie zählt in der Vorschau, ändert aber keinen Kontostand, bis du sie buchst.",
+    "emptyHint": "Nichts geplant. Trag eine einmalige Einnahme oder Ausgabe ein, die du erwartest. Sie zählt in der Vorschau, bis du sie buchst.",
+    "on": "Erwartet am",
+    "overdue": "Überfällig",
+    "done": "Als erledigt buchen",
+    "doneShort": "Erledigt",
+    "doneHint": "Bucht den Plan als normale Buchung mit Datum und Betrag unten. Danach verschwindet er aus dieser Liste.",
+    "bookedOn": "Gebucht am",
+    "booked": "Gebucht",
+    "badge": "Geplant"
+  },
   "goals": {
     "subtitle": "Wofür du sparst – und wie viel du dafür pro Monat brauchst.",
     "new": "Neues Sparziel",
@@ -484,7 +509,11 @@
     "withdraw": "Entnehmen",
     "monthlyShare": "Monatsrate",
     "fillUp": "Rest auffüllen",
-    "history": "Verlauf"
+    "history": "Verlauf",
+    "spend": "Als Buchung erfassen",
+    "spendHint": "Bucht den Kauf mit dem Ersparten als Ausgabe und archiviert das Sparziel. Der Sparverlauf bleibt erhalten.",
+    "spent": "Gebucht, Sparziel archiviert",
+    "spentOn": "Gebucht am {{date}}:"
   },
   "budgets": {
     "subtitle": "Limits pro Kategorie – mit Hochrechnung, bevor es zu spät ist.",
@@ -520,7 +549,12 @@
     "archiveHint": "Ausgeblendet, Verlauf bleibt erhalten",
     "distribution": "Verteilung deines Guthabens",
     "moved": "Reihenfolge gespeichert",
-    "dragHint": "Zieh ein Konto am Griff, um die Reihenfolge zu ändern. Sie gilt in allen Kontolisten und wird auf deine anderen Geräte übertragen."
+    "dragHint": "Zieh ein Konto am Griff, um die Reihenfolge zu ändern. Sie gilt in allen Kontolisten und wird auf deine anderen Geräte übertragen.",
+    "creditLimit": "Kreditrahmen",
+    "creditLimitHint": "Zeigt, wie viel der Karte genutzt ist und wie viel noch frei ist. Der Kontostand ändert sich dadurch nicht.",
+    "creditOpeningHint": "Bei einer Karte trägst du den offenen Betrag als negative Zahl ein, nicht den Rahmen.",
+    "creditLine": "{{percent}} % genutzt · {{available}} von {{limit}} frei",
+    "creditOver": "{{amount}} über dem Rahmen von {{limit}}"
   },
   "categories": {
     "subtitle": "Ordnung für deine Buchungen – mit Unterkategorien, Farben und Symbolen.",

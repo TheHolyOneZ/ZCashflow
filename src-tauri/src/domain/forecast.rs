@@ -257,7 +257,7 @@ pub fn forecast(conn: &Connection, currency: &str, today: NaiveDate, horizon_day
 
     let next_income = events
         .iter()
-        .find(|o| o.kind == "income" && !o.rule_id.starts_with("deposit:") && o.date.as_str() > today.to_string().as_str())
+        .find(|o| o.kind == "income" && !o.planned && !o.rule_id.starts_with("deposit:") && o.date.as_str() > today.to_string().as_str())
         .cloned();
     let mut movements: Vec<Occurrence> = all_events.clone();
     movements.extend(ahead.iter().map(|t| Occurrence {
@@ -274,6 +274,7 @@ pub fn forecast(conn: &Connection, currency: &str, today: NaiveDate, horizon_day
         debt_id: None,
         auto_post: false,
         overdue: false,
+        planned: false,
     }));
     movements.sort_by(|a, b| a.date.cmp(&b.date));
 
@@ -557,6 +558,49 @@ mod tests {
     }
 
     #[test]
+    fn one_time_plans_count_in_the_outlook_but_not_as_payday() {
+        let db = Db::open_in_memory().unwrap();
+        let today = d("2026-10-08");
+        rule(&db, "Gehalt", "income", 250_000, "2026-10-28", today);
+        let acc = accounts::list(&db.conn()).unwrap()[0].id.clone();
+        for (title, kind, amount, on) in [("Refund", "income", 3_000, "2026-10-12"), ("Parcel", "expense", 9_000, "2026-11-05")] {
+            upsert(
+                &db,
+                RecurringInput {
+                    id: None,
+                    title: title.into(),
+                    kind: kind.into(),
+                    amount_minor: amount,
+                    account_id: acc.clone(),
+                    to_account_id: None,
+                    category_id: None,
+                    counterparty: None,
+                    freq: "monthly".into(),
+                    interval_n: 1,
+                    start_on: on.into(),
+                    end_on: None,
+                    max_count: Some(1),
+                    auto_post: false,
+                    backfill: true,
+                    occurred_time: None,
+                    note: None,
+                },
+                today,
+            )
+            .unwrap();
+        }
+
+        let fc = forecast(&db.conn(), "EUR", today, 60).unwrap();
+        assert_eq!(fc.next_income.as_ref().unwrap().title, "Gehalt", "a one-off refund isn't the next payday");
+        assert_eq!(fc.days.iter().find(|x| x.date == "2026-10-12").unwrap().income_minor, 3_000);
+        assert_eq!(fc.safe_total_minor, 3_000);
+
+        let p = month_preview(&db.conn(), "EUR", today, d("2026-11-01"), None).unwrap();
+        assert_eq!(p.fixed_expense_minor, 9_000);
+        assert!(p.items.iter().any(|o| o.planned && o.title == "Parcel"));
+    }
+
+    #[test]
     fn everyday_spending_is_projected_without_rounding_drift() {
         let db = Db::open_in_memory().unwrap();
         let today = d("2026-10-08");
@@ -604,7 +648,7 @@ mod tests {
         let cash = accounts::list(&db.conn()).unwrap()[0].id.clone();
         let savings = accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "Tagesgeld".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 1_000_000, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Tagesgeld".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 1_000_000, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap();
         db.conn().execute("UPDATE accounts SET opening_minor = 50_000 WHERE id = ?1", [&cash]).unwrap();
@@ -704,7 +748,7 @@ mod tests {
         let cash = accounts::list(&db.conn()).unwrap()[0].id.clone();
         let giro = accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "Giro".into(), kind: "checking".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Giro".into(), kind: "checking".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap()
         .id;
@@ -751,7 +795,7 @@ mod tests {
         let cash = accounts::list(&db.conn()).unwrap()[0].id.clone();
         let savings = accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "Tagesgeld".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Tagesgeld".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap();
         db.conn().execute("UPDATE accounts SET opening_minor = 50_000 WHERE id = ?1", [&cash]).unwrap();

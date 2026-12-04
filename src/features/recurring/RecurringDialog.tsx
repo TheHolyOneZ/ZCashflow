@@ -14,6 +14,7 @@ import { normalizeTime } from "@/lib/time";
 import { activeLocale } from "@/lib/i18n";
 import { minorToInput, parseMoney } from "@/lib/money";
 import { useAccounts, useAppMutation } from "@/lib/queries";
+import { isOnce } from "./rule-input";
 
 type EndMode = "never" | "date" | "count";
 
@@ -21,22 +22,25 @@ export function RecurringDialog({
   open,
   rule,
   defaults,
+  once,
   onClose,
 }: {
   open: boolean;
   rule?: RecurringRule | null;
   defaults?: { kind?: TxKind };
+  once?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const single = !!once || (!!rule && isOnce(rule));
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title={rule ? t("recurring.edit") : t("recurring.new")}
-      description={t("recurring.dialogHint")}
+      title={single ? (rule ? t("planned.edit") : t("planned.newTitle")) : rule ? t("recurring.edit") : t("recurring.new")}
+      description={single ? t("planned.dialogHint") : t("recurring.dialogHint")}
     >
-      {open && <RecurringForm key={rule?.id ?? "new"} rule={rule ?? null} defaults={defaults} onDone={onClose} />}
+      {open && <RecurringForm key={rule?.id ?? "new"} rule={rule ?? null} defaults={defaults} single={single} onDone={onClose} />}
     </Dialog>
   );
 }
@@ -44,10 +48,12 @@ export function RecurringDialog({
 function RecurringForm({
   rule,
   defaults,
+  single,
   onDone,
 }: {
   rule: RecurringRule | null;
   defaults?: { kind?: TxKind };
+  single: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -64,7 +70,7 @@ function RecurringForm({
   const [startOn, setStartOn] = useState(rule?.startOn ?? isoDate());
   const [endMode, setEndMode] = useState<EndMode>(rule?.endOn ? "date" : rule?.maxCount ? "count" : "never");
   const [endOn, setEndOn] = useState(rule?.endOn ?? "");
-  const [maxCount, setMaxCount] = useState(rule?.maxCount ?? 12);
+  const [maxCount, setMaxCount] = useState(Math.max(2, rule?.maxCount ?? 12));
   const [accountId, setAccountId] = useState(rule?.accountId ?? firstAccount);
   const [toAccountId, setToAccountId] = useState(rule?.toAccountId ?? "");
   const [categoryId, setCategoryId] = useState(rule?.categoryId ?? "");
@@ -104,13 +110,17 @@ function RecurringForm({
         toAccountId: kind === "transfer" ? toAccountId || null : null,
         categoryId: kind === "transfer" ? null : categoryId || null,
         counterparty: counterparty.trim() || null,
-        freq,
-        intervalN: interval,
-        startOn,
-        endOn: endMode === "date" && endOn ? endOn : null,
-        maxCount: endMode === "count" ? maxCount : null,
-        autoPost,
-        backfill: !rule && startsInPast && autoPost && backfill,
+        ...(single
+          ? { freq: "monthly" as const, intervalN: 1, startOn, endOn: null, maxCount: 1, autoPost: false, backfill: true }
+          : {
+              freq,
+              intervalN: interval,
+              startOn,
+              endOn: endMode === "date" && endOn ? endOn : null,
+              maxCount: endMode === "count" ? maxCount : null,
+              autoPost,
+              backfill: !rule && startsInPast && autoPost && backfill,
+            }),
         occurredTime: validTime || null,
         note: note.trim() || null,
       });
@@ -158,19 +168,21 @@ function RecurringForm({
         </Field>
       </div>
 
-      <Field label={t("recurring.rhythm")}>
-        <FreqPicker
-          freq={freq}
-          interval={interval}
-          onChange={(f, i) => {
-            setFreq(f);
-            setIntervalN(i);
-          }}
-        />
-      </Field>
+      {!single && (
+        <Field label={t("recurring.rhythm")}>
+          <FreqPicker
+            freq={freq}
+            interval={interval}
+            onChange={(f, i) => {
+              setFreq(f);
+              setIntervalN(i);
+            }}
+          />
+        </Field>
+      )}
 
       <div className="grid grid-cols-[1fr_7.5rem] gap-3 sm:grid-cols-[12rem_7.5rem]">
-        <Field label={t("recurring.firstOn")} htmlFor="rr-start">
+        <Field label={single ? t("planned.on") : t("recurring.firstOn")} htmlFor="rr-start">
           <DateInput id="rr-start" required value={startOn} onChange={setStartOn} />
         </Field>
         <Field label={t("tx.time")} htmlFor="rr-time" hint={t("common.optional")}>
@@ -189,6 +201,7 @@ function RecurringForm({
             </span>
           )}
         </Field>
+        {!single && (
         <Field label={t("recurring.ends")} className="col-span-2">
           <div className="flex flex-col gap-2">
             <Segmented<EndMode>
@@ -213,12 +226,13 @@ function RecurringForm({
             )}
             {endMode === "count" && (
               <div className="flex items-center gap-2 text-[13px] text-muted">
-                <Stepper aria-label={t("recurring.endCount")} value={maxCount} min={1} max={999} onChange={setMaxCount} className="w-32" />
+                <Stepper aria-label={t("recurring.endCount")} value={maxCount} min={2} max={999} onChange={setMaxCount} className="w-32" />
                 {t("recurring.times", { count: maxCount })}
               </div>
             )}
           </div>
         </Field>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -240,6 +254,7 @@ function RecurringForm({
         <CounterpartyInput id="rr-cp" value={counterparty} onChange={setCounterparty} />
       </Field>
 
+      {!single && (
       <div className="flex flex-col gap-3 rounded-xl bg-surface-2/60 p-3">
         <SwitchRow
           label={t("recurring.autoPost")}
@@ -262,6 +277,7 @@ function RecurringForm({
           />
         )}
       </div>
+      )}
 
       <Field label={t("tx.note")} htmlFor="rr-note" hint={t("common.optional")}>
         <Textarea id="rr-note" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-14" />

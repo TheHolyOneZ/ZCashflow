@@ -123,6 +123,7 @@ pub fn load_in(db: &Db, today: NaiveDate, lang: &str) -> AppResult<()> {
     let giro = account(db, t("Sparkasse Girokonto", "Main Checking"), "checking", 124_000, "#dc2626")?;
     let savings = account(db, t("Tagesgeld", "Savings"), "savings", 850_000, "#0f766e")?;
     let card = account(db, t("Kreditkarte", "Credit Card"), "credit", 0, "#4f46e5")?;
+    db.conn().execute("UPDATE accounts SET credit_limit_minor = 250000 WHERE id = ?1", [&card])?;
 
     let delivery = det_id("demo", "category.delivery");
     let food_parent = cat(db, "food");
@@ -149,6 +150,35 @@ pub fn load_in(db: &Db, today: NaiveDate, lang: &str) -> AppResult<()> {
     rule(db, today, t("Stromabschlag", "Electricity"), "expense", 7_800, &giro, None, Some(cat(db, "utilities")), Some(t("Stadtwerke", "City Power")), "monthly", 1, today - Duration::days(1), false, true)?;
 
     rule(db, today, t("Kfz-Versicherung", "Car insurance"), "expense", 48_600, &giro, None, Some(cat(db, "transport")), Some("HUK-Coburg"), "yearly", 1, today + Duration::days(53), true, false)?;
+    for (title, kind, amount, category, days) in [
+        (t("Steuererstattung", "Tax refund"), "income", 34_200, "other_income", 12),
+        (t("Neue Brille", "New glasses"), "expense", 24_900, "health", 20),
+    ] {
+        let r = recurring::upsert(
+            db,
+            recurring::RecurringInput {
+                id: None,
+                title: title.into(),
+                kind: kind.into(),
+                amount_minor: amount,
+                account_id: giro.clone(),
+                to_account_id: None,
+                category_id: Some(cat(db, category)),
+                counterparty: None,
+                freq: "monthly".into(),
+                interval_n: 1,
+                start_on: (today + Duration::days(days)).to_string(),
+                end_on: None,
+                max_count: Some(1),
+                auto_post: false,
+                backfill: true,
+                occurred_time: None,
+                note: None,
+            },
+            today,
+        )?;
+        record(db, "recurring_rules", &r.id)?;
+    }
 
     let car = debts::upsert(
         db,

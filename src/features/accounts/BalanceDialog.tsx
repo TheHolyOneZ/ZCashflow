@@ -4,20 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Money, MoneyInput, parseSignedMoney } from "@/components/ui/extra";
-import { IconTile } from "@/components/category-icon";
-import { api, type Account, type AccountKind } from "@/lib/api";
+import { IconTile, accountIcon } from "@/components/category-icon";
+import { api, type Account } from "@/lib/api";
 import { activeLocale, displayName } from "@/lib/i18n";
 import { minorToInput } from "@/lib/money";
 import { invalidateData, useAccounts, useErrorMessage } from "@/lib/queries";
 import { useUi } from "@/stores/ui";
-
-const KIND_ICON: Record<AccountKind, string> = {
-  cash: "banknote",
-  checking: "landmark",
-  savings: "piggy-bank",
-  credit: "receipt",
-  other: "coins",
-};
 
 export function BalanceDialog({
   open,
@@ -81,7 +73,7 @@ function BalanceForm({ only, onDone }: { only?: string; onDone: () => void }) {
           const entered = parseSignedMoney(values[a.id] ?? "", a.currency);
           return (
             <li key={a.id} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
-              <IconTile icon={KIND_ICON[a.kind]} color={a.color ?? "var(--accent)"} />
+              <IconTile icon={accountIcon(a)} color={a.color ?? "var(--accent)"} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13.5px] font-medium">{displayName(a)}</div>
                 <div className="text-[10.5px] leading-relaxed text-muted">

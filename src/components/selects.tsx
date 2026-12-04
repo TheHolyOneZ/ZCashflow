@@ -2,20 +2,12 @@ import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/field";
 import type { SelectItem } from "@/components/ui/select";
 import { Money } from "@/components/ui/extra";
-import { CategoryIcon, IconTile } from "@/components/category-icon";
+import { CategoryIcon, IconTile, accountIcon } from "@/components/category-icon";
 import { Autocomplete, Stepper } from "@/components/ui/inputs";
 import type { Freq, TxKind } from "@/lib/api";
 import { categoryTree } from "@/lib/categories";
 import { displayName } from "@/lib/i18n";
 import { useAccounts, useCategories, useCounterparties, useRecentTitles } from "@/lib/queries";
-
-const ACCOUNT_ICON: Record<string, string> = {
-  cash: "banknote",
-  checking: "landmark",
-  savings: "piggy-bank",
-  credit: "receipt",
-  other: "coins",
-};
 
 export function AccountSelect({
   id,
@@ -41,7 +33,7 @@ export function AccountSelect({
     value: a.id,
     label: displayName(a),
     text: displayName(a),
-    icon: <IconTile icon={ACCOUNT_ICON[a.kind]} color={a.color ?? "var(--accent)"} className="size-6 rounded-md" iconClassName="size-3.5" />,
+    icon: <IconTile icon={accountIcon(a)} color={a.color ?? "var(--accent)"} className="size-6 rounded-md" iconClassName="size-3.5" />,
     hint: (
       <Money minor={a.balanceMinor} currency={a.currency} />
     ),

@@ -247,7 +247,7 @@ mod tests {
         let cash = accounts::list(&a.conn()).unwrap()[0].id.clone();
         let savings = accounts::upsert(
             &a,
-            accounts::AccountInput { id: None, name: "Savings".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Savings".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 100_000, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap()
         .id;
@@ -280,6 +280,57 @@ mod tests {
         let on_b = deposits::get(&b.conn(), &dep.id, today).unwrap();
         assert_eq!((on_b.interest_minor, on_b.payment_count), (dep.interest_minor, 2));
         assert_eq!(deposits::materialize_due(&b, today).unwrap(), 0, "the other device doesn't book the same interest again");
+    }
+
+    #[test]
+    fn account_icon_and_credit_limit_reach_the_other_device() {
+        let a = Db::open_in_memory().unwrap();
+        let b = Db::open_in_memory().unwrap();
+        let (mut ca, mut cb) = (0, 0);
+        sync(&a, &b, &mut ca);
+        sync(&b, &a, &mut cb);
+        let card = accounts::upsert(
+            &a,
+            accounts::AccountInput {
+                id: None,
+                name: "Card".into(),
+                kind: "credit".into(),
+                currency: "EUR".into(),
+                opening_minor: 0,
+                color: None,
+                archived: false,
+                icon: Some(Some("credit-card".into())),
+                credit_limit_minor: Some(Some(5_000_000)),
+            },
+        )
+        .unwrap();
+        sync(&a, &b, &mut ca);
+        let on_b = accounts::get(&b.conn(), &card.id).unwrap();
+        assert_eq!(on_b.icon.as_deref(), Some("credit-card"));
+        assert_eq!(on_b.credit_limit_minor, Some(5_000_000));
+
+        let mut old = serde_json::Map::new();
+        for (k, v) in [
+            ("id", serde_json::json!(card.id)),
+            ("name", serde_json::json!("Visa")),
+            ("kind", serde_json::json!("credit")),
+            ("currency", serde_json::json!("EUR")),
+            ("opening_minor", serde_json::json!(0)),
+            ("archived", serde_json::json!(0)),
+            ("created_at", serde_json::json!("2026-01-01T00:00:00Z")),
+            ("device_id", serde_json::json!("old-device")),
+            ("updated_hlc", serde_json::json!(b.hlc.tick())),
+            ("deleted", serde_json::json!(0)),
+        ] {
+            old.insert(k.into(), v);
+        }
+        let conn = b.conn();
+        let cols = columns(&conn, "accounts", &mut HashMap::new()).unwrap();
+        upsert(&conn, "accounts", "id", &old, &cols).unwrap();
+        drop(conn);
+        let after = accounts::get(&b.conn(), &card.id).unwrap();
+        assert_eq!(after.name, "Visa");
+        assert_eq!(after.credit_limit_minor, Some(5_000_000), "a row from an older device without the columns keeps them");
     }
 
     #[test]

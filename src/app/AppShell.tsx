@@ -262,7 +262,7 @@ export function AppShell() {
   }, [pathname]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col pt-[env(safe-area-inset-top)]">
       <TitleBar />
       <div className="flex min-h-0 flex-1">
       <aside
@@ -332,7 +332,7 @@ export function AppShell() {
       </aside>
 
       <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto">
-        <div className={cn("flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] md:hidden", isTauri && isDesktop && "hidden")}>
+        <div className={cn("flex items-center justify-between gap-3 px-4 pt-3 md:hidden", isTauri && isDesktop && "hidden")}>
           <Link to={simple ? "/today" : "/"} className="flex items-center gap-2">
             <Logo />
             <span className="text-[14px] font-semibold tracking-tight">{t("app.name")}</span>

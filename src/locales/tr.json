@@ -458,6 +458,31 @@
     "reopen": "Yeniden aç",
     "closedOn": "{{date}} tarihinde {{rate}} ile kapatıldı"
   },
+  "icons": {
+    "more": "Daha fazla simge",
+    "title": "Tüm simgeler",
+    "hint": "Arama İngilizce adla yapılır, ör. car, gift veya heart.",
+    "search": "Simge ara",
+    "none": "Bu adla simge yok.",
+    "count_one": "{{count}} simge",
+    "count_other": "{{count}} simge"
+  },
+  "planned": {
+    "title": "Tek seferlik planlar",
+    "new": "Yeni plan",
+    "newTitle": "Yeni tek seferlik plan",
+    "edit": "Tek seferlik planı düzenle",
+    "dialogHint": "Beklediğin tek bir ödeme, örneğin kapıda ödemeli bir sipariş ya da bir iade. Öngörü'de sayılır ama sen kaydedene kadar hiçbir bakiyeyi değiştirmez.",
+    "emptyHint": "Planlanmış bir şey yok. Beklediğin tek seferlik bir gelir ya da gider ekle, sen kaydedene kadar Öngörü'de sayılır.",
+    "on": "Beklenen tarih",
+    "overdue": "Gecikmiş",
+    "done": "Tamamlandı olarak işaretle",
+    "doneShort": "Tamam",
+    "doneHint": "Planı aşağıdaki tarih ve tutarla normal bir işlem olarak kaydeder. Sonra bu listeden kalkar.",
+    "bookedOn": "İşlem tarihi",
+    "booked": "Kaydedildi",
+    "badge": "Planlı"
+  },
   "goals": {
     "subtitle": "Ne için biriktirdiğin – ve her ay ne kadar gerektiği.",
     "new": "Yeni hedef",
@@ -484,7 +509,11 @@
     "withdraw": "Çek",
     "monthlyShare": "Aylık tutar",
     "fillUp": "Kalanı tamamla",
-    "history": "Geçmiş"
+    "history": "Geçmiş",
+    "spend": "İşlem olarak kaydet",
+    "spendHint": "Birikimle aldığın şeyi gider olarak kaydeder ve hedefi arşivler. Birikim geçmişi kalır.",
+    "spent": "Kaydedildi, hedef arşivlendi",
+    "spentOn": "{{date}} tarihinde kaydedildi:"
   },
   "budgets": {
     "subtitle": "Kategori başına limitler – iş işten geçmeden öngörüyle.",
@@ -520,7 +549,12 @@
     "archiveHint": "Gizlenir, geçmiş korunur",
     "distribution": "Paran nerede",
     "moved": "Sıralama kaydedildi",
-    "dragHint": "Sıralamayı değiştirmek için bir hesabı tutamacından sürükle. Tüm hesap listelerinde geçerlidir ve diğer cihazlarınla eşitlenir."
+    "dragHint": "Sıralamayı değiştirmek için bir hesabı tutamacından sürükle. Tüm hesap listelerinde geçerlidir ve diğer cihazlarınla eşitlenir.",
+    "creditLimit": "Kredi limiti",
+    "creditLimitHint": "Kartın ne kadarının kullanıldığını ve ne kadarının kaldığını gösterir. Bakiye değişmez.",
+    "creditOpeningHint": "Kart için limiti değil, borcunu eksi tutar olarak gir.",
+    "creditLine": "%{{percent}} kullanıldı · {{limit}} limitin {{available}} kadarı kullanılabilir",
+    "creditOver": "{{limit}} limitin {{amount}} üzerinde"
   },
   "categories": {
     "subtitle": "İşlemlerin için düzen – alt kategoriler, renkler ve simgelerle.",

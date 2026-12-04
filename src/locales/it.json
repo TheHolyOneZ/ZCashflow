@@ -477,6 +477,32 @@
     "reopen": "Riapri",
     "closedOn": "Chiuso il {{date}} al {{rate}}"
   },
+  "icons": {
+    "more": "Altre icone",
+    "title": "Tutte le icone",
+    "hint": "La ricerca usa il nome inglese, ad es. car, gift o heart.",
+    "search": "Cerca icone",
+    "none": "Nessuna icona con questo nome.",
+    "count_one": "{{count}} icona",
+    "count_many": "{{count}} icone",
+    "count_other": "{{count}} icone"
+  },
+  "planned": {
+    "title": "Previsioni una tantum",
+    "new": "Nuova previsione",
+    "newTitle": "Nuova previsione una tantum",
+    "edit": "Modifica previsione",
+    "dialogHint": "Un pagamento singolo che ti aspetti, come un ordine in contrassegno o un rimborso. Conta nelle Previsioni ma non cambia nessun saldo finché non lo registri.",
+    "emptyHint": "Niente in programma. Aggiungi un'entrata o una spesa una tantum che ti aspetti e conterà nelle Previsioni finché non la registri.",
+    "on": "Previsto il",
+    "overdue": "Scaduto",
+    "done": "Segna come fatto",
+    "doneShort": "Fatto",
+    "doneHint": "Registra la previsione come un movimento normale con la data e l'importo qui sotto. Poi sparisce da questo elenco.",
+    "bookedOn": "Data del movimento",
+    "booked": "Registrato",
+    "badge": "Previsto"
+  },
   "goals": {
     "subtitle": "Per cosa risparmi – e quanto ti serve ogni mese.",
     "new": "Nuovo obiettivo",
@@ -503,7 +529,11 @@
     "withdraw": "Preleva",
     "monthlyShare": "Importo mensile",
     "fillUp": "Completa il resto",
-    "history": "Cronologia"
+    "history": "Cronologia",
+    "spend": "Registra come movimento",
+    "spendHint": "Registra ciò che hai comprato con i risparmi come spesa e archivia l'obiettivo. La cronologia dei risparmi resta.",
+    "spent": "Registrato, obiettivo archiviato",
+    "spentOn": "Registrato il {{date}}:"
   },
   "budgets": {
     "subtitle": "Limiti per categoria – con proiezione prima che sia tardi.",
@@ -540,7 +570,12 @@
     "archiveHint": "Nascosto, lo storico resta",
     "distribution": "Dove sono i tuoi soldi",
     "moved": "Ordine salvato",
-    "dragHint": "Trascina un conto dalla maniglia per cambiare l'ordine. Vale in tutti gli elenchi dei conti e si sincronizza con gli altri dispositivi."
+    "dragHint": "Trascina un conto dalla maniglia per cambiare l'ordine. Vale in tutti gli elenchi dei conti e si sincronizza con gli altri dispositivi.",
+    "creditLimit": "Limite di credito",
+    "creditLimitHint": "Mostra quanto della carta è usato e quanto resta disponibile. Il saldo non cambia.",
+    "creditOpeningHint": "Per una carta inserisci quanto devi come importo negativo, non il limite.",
+    "creditLine": "{{percent}} % usato · {{available}} disponibili su {{limit}}",
+    "creditOver": "{{amount}} oltre il limite di {{limit}}"
   },
   "categories": {
     "subtitle": "Ordine per i tuoi movimenti – con sottocategorie, colori e icone.",

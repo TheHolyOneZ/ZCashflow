@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.10](#-whats-new-in-1810)
+- [What's new in 1.8.11](#-whats-new-in-1811)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,19 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.10
+## 🆕 What's new in 1.8.11
+
+- **One-time plans** (#59) – *Outlook → One-time plans → New plan*: a single income or expense you expect, like a cash-on-delivery order or a refund. It counts in the forecast and the month plan but doesn't touch any balance until you choose *Mark as done*, which books it with the date and amount you enter.
+- **Credit limit for cards** (#54) – a credit card account can have a *Credit limit*. The account list shows how much of it is used, what's still available and when the card is over the limit. The balance stays what you owe, so net worth is right.
+- **Every icon to choose from** (#55) – the icon picker for categories, goals and now accounts has a *More icons* button with the full icon set of about 1,900 icons and a search by name.
+- **Book a reached savings goal** – *Savings goals → Book as transaction* turns what you saved into an expense with the goal's name, amount and account, and archives the goal.
+- **35 category colors** (#56) – seven color groups with five shades each, from light to dark. All earlier colors are still there.
+- **Status bar on phones** (#57) – content no longer scrolls under the Android or iPhone status bar.
+- **Deposits on narrow phones** (#58) – the deposit row uses the full width instead of squeezing its details into a narrow column.
+
+Database migration 012 adds the account icon and the credit limit. 1.8.10 and older 1.7/1.8 devices still sync, they just don't show the account icon or the limit, and editing an account there keeps both. A category icon picked from the full set shows as an empty circle on those devices until they're updated. One-time plans reach older devices as recurring payments that run once and wait for confirmation.
+
+### 1.8.10
 
 - **Deposits with interest** (#52) – *Accounts → Deposits → New deposit*: pick the deposit account, the rate per year and when interest is paid (monthly, quarterly, yearly or at the end). ZCashflow books the interest on each payment date, calculated day by day from the balance. With *Add interest to the deposit* it is capitalized, otherwise it goes to another account. Upcoming interest shows up in the Outlook.
 - **Extend or close a deposit early** (#52) – *Extend* starts a new term from the end date with its own rate. *Close early* recalculates the whole term at the rate for early closure, often 0 %, books the difference and shows it before you confirm. *Reopen* undoes it.
@@ -242,6 +254,7 @@ See [changelog.md](changelog.md) for the full change list.
 - **Quick entry** understands `Kebab 8.50`, `+2500 salary yesterday`, `Fuel 60€ 03.10.`
 - Categories are **learned** from your history and recognized by keyword from the very first entry (`REWE`, `Aral`, `Netflix` …)
 - **Subcategories at any depth**, nested and put in your own order by drag & drop – or imported and exported as a JSON file
+- 35 colors in seven groups and the full icon set with search for categories, accounts and goals
 - **CSV import** from your bank's export or the ZCashflow template, with duplicate detection
 - Full-text search incl. receipt text, filters by account, date range and one or several categories – with the amount of each category right in the filter
 - **Income, expenses and net** for the current filter, and per day in the list
@@ -268,6 +281,7 @@ See [changelog.md](changelog.md) for the full change list.
 
 ### 🔁 Recurring payments
 - Salary, rent, subscriptions, insurance – weekly, monthly, every *n* months, yearly
+- **One-time plans** for a single expected income or expense – part of the forecast until you mark them as done
 - Booked **automatically** – optionally at a set time, e.g. salary at 09:00 – or **confirmed by you** for varying amounts
 - Upcoming occurrences refresh every minute while their list is open, so payments that become due appear without restarting the app
 - Pick *Repeat* right in the quick entry (e.g. insurance, twice a year)
@@ -279,7 +293,7 @@ See [changelog.md](changelog.md) for the full change list.
 
 ### 🎯 Debts, goals & budgets
 - **Debts** in both directions with installment plans that stop by themselves and a projected payoff date
-- **Savings goals** with target date, required monthly amount, your real pace and "on track / behind"
+- **Savings goals** with target date, required monthly amount, your real pace and "on track / behind" – once reached, *Book as transaction* turns them into an expense
 - **Budgets** per day, week, month or year with a projection to the end of the period and warnings from 80 %
 - Include budgets in the month plan and forecast – all or a selection
 
@@ -289,7 +303,8 @@ See [changelog.md](changelog.md) for the full change list.
 <td valign="top">
 
 ### 🏦 Accounts
-- Checking, cash, savings, credit card, other – multiple currencies
+- Checking, cash, savings, credit card, other – multiple currencies, each with its own color and icon
+- **Credit limit** for cards: used share, available credit and a warning when the card is over its limit
 - **Your own order** by drag & drop or *Move up* / *Move down*, used in every account list
 - **Deposits with interest** – monthly, quarterly, yearly or at the end, capitalized or paid to another account, booked automatically and shown in the Outlook. *Extend* adds a new term, *Close early* recalculates at the closing rate
 - *Where your money is* distribution bar
@@ -691,7 +706,7 @@ You don't need every toolchain locally – GitHub builds everything:
   - *Actions → Build → Run workflow* builds selected platforms as artifacts.
   - Pushing a version tag builds **all** platforms and creates a **draft release** with consistently named files and `SHA256SUMS.txt`:
     ```sh
-    git tag v1.8.10 && git push origin v1.8.10
+    git tag v1.8.11 && git push origin v1.8.11
     ```
   - Android signing uses the repository secrets `ANDROID_KEYSTORE_B64` (base64 of the keystore) and `ANDROID_KEY_PASSWORD`.
 

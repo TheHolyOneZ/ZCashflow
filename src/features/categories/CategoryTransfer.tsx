@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, FileJson, Loader2, Upload } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { IconTile, icons } from "@/components/category-icon";
+import { loadIconLibrary } from "@/lib/icon-library";
 import { pickSavePath, useLabels } from "@/features/data/export";
 import { api, type CategoryFile, type CategoryImportSummary } from "@/lib/api";
 import { parseCategoryFile, type FileWarning } from "@/lib/category-file";
@@ -76,7 +77,8 @@ function ImportForm({ onDone }: { onDone: () => void }) {
     setParsed(null);
     setSummary(null);
     setProblem("");
-    const r = parseCategoryFile(await f.text(), Object.keys(icons));
+    const lib = await loadIconLibrary().catch(() => ({}));
+    const r = parseCategoryFile(await f.text(), [...Object.keys(icons), ...Object.keys(lib)]);
     if (!r.ok) {
       setProblem(t(`categoryFile.error.${r.error}`));
       return;

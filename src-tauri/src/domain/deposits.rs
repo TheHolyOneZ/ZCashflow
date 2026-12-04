@@ -700,6 +700,7 @@ pub fn occurrences(conn: &Connection, today: NaiveDate, to: NaiveDate) -> AppRes
                 debt_id: None,
                 auto_post: true,
                 overdue: false,
+                planned: false,
             });
         }
     }
@@ -726,6 +727,8 @@ mod tests {
                 opening_minor: opening,
                 color: None,
                 archived: false,
+                icon: None,
+                credit_limit_minor: None,
             },
         )
         .unwrap()
@@ -900,7 +903,7 @@ mod tests {
         assert!(upsert(&db, input(&other, 2000, "month", "2025-01-01", None), today).is_err());
         let usd = accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "USD".into(), kind: "checking".into(), currency: "USD".into(), opening_minor: 0, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "USD".into(), kind: "checking".into(), currency: "USD".into(), opening_minor: 0, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap()
         .id;

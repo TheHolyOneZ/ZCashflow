@@ -4,6 +4,7 @@ import { Check, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { activeLocale } from "@/lib/i18n";
+import { SWATCHES, inPalette, isLight } from "@/lib/palette";
 import { dropCurrency, groupAmount, groupedInput, minorDigits, minorToInput, parseMoney, useCurrencyHidden, useExpensesInRed } from "@/lib/money";
 import { Button } from "./button";
 import { selectOnFocus } from "@/lib/select-on-focus";
@@ -224,28 +225,32 @@ export function SwitchRow({
   );
 }
 
-export const SWATCHES = [
-  "#0f766e", "#16a34a", "#65a30d", "#ca8a04", "#ea580c", "#dc2626",
-  "#db2777", "#9333ea", "#7c3aed", "#4f46e5", "#2563eb", "#0891b2", "#64748b",
-];
-
 export function ColorSwatches({ value, onChange }: { value: string | null; onChange: (c: string) => void }) {
+  const custom = value && !inPalette(value) ? value : null;
+  const swatch = (c: string) => {
+    const active = value?.toLowerCase() === c.toLowerCase();
+    return (
+      <button
+        key={c}
+        type="button"
+        role="radio"
+        aria-checked={active}
+        aria-label={c}
+        onClick={() => onChange(c)}
+        className={cn(
+          "flex size-7 items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-90",
+          active && "ring-2 ring-fg/25 ring-offset-1 ring-offset-surface",
+        )}
+        style={{ backgroundColor: c }}
+      >
+        {active && <Check className={cn("size-3.5", isLight(c) ? "text-black/70" : "text-white")} strokeWidth={3} />}
+      </button>
+    );
+  };
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup">
-      {SWATCHES.map((c) => (
-        <button
-          key={c}
-          type="button"
-          role="radio"
-          aria-checked={value === c}
-          aria-label={c}
-          onClick={() => onChange(c)}
-          className="flex size-7 items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-90"
-          style={{ backgroundColor: c }}
-        >
-          {value === c && <Check className="size-3.5 text-white" strokeWidth={3} />}
-        </button>
-      ))}
+    <div className="flex items-start gap-2.5" role="radiogroup">
+      {custom && swatch(custom)}
+      <div className="grid w-fit grid-flow-col grid-rows-5 gap-x-2.5 gap-y-1.5">{SWATCHES.map(swatch)}</div>
     </div>
   );
 }

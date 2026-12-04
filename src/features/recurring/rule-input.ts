@@ -33,3 +33,17 @@ export const REPEAT_PRESETS = [
 ] as const;
 
 export type RepeatPreset = (typeof REPEAT_PRESETS)[number]["value"];
+
+export function isOnce(rule: Pick<RecurringRule, "maxCount">): boolean {
+  return rule.maxCount === 1;
+}
+
+export function openPlans(rules: RecurringRule[]): RecurringRule[] {
+  return rules
+    .filter((r) => isOnce(r) && r.postedCount === 0 && r.skippedCount === 0)
+    .sort((a, b) => a.startOn.localeCompare(b.startOn) || a.title.localeCompare(b.title));
+}
+
+export function bookedOnDefault(plannedOn: string, today: string): string {
+  return plannedOn < today ? plannedOn : today;
+}

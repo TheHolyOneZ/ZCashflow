@@ -156,7 +156,7 @@ use crate::domain::{
     deposits::{self as deposits_dom, ClosePreview, Deposit, DepositInput},
     export,
     forecast::{self as forecast_dom, Forecast, MonthPreview},
-    goals::{self as goals_dom, Allocation, Goal, GoalInput},
+    goals::{self as goals_dom, Allocation, Goal, GoalInput, SpendInput},
     insights::{self as insights_dom, Insight},
     recurring::{self as recurring_dom, Occurrence, RecurringInput, RecurringRule},
     summary::MonthTotals,
@@ -240,8 +240,14 @@ pub fn delete_recurring(db: State<SharedDb>, id: String) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn confirm_occurrence(db: State<SharedDb>, rule_id: String, date: String, amount_minor: Option<i64>) -> AppResult<String> {
-    recurring_dom::confirm(&db, &rule_id, &date, amount_minor, today())
+pub fn confirm_occurrence(
+    db: State<SharedDb>,
+    rule_id: String,
+    date: String,
+    amount_minor: Option<i64>,
+    booked_on: Option<String>,
+) -> AppResult<String> {
+    recurring_dom::confirm(&db, &rule_id, &date, amount_minor, booked_on.as_deref(), today())
 }
 
 #[tauri::command]
@@ -334,6 +340,11 @@ pub fn upsert_goal(db: State<SharedDb>, input: GoalInput) -> AppResult<Goal> {
 #[tauri::command]
 pub fn delete_goal(db: State<SharedDb>, id: String) -> AppResult<()> {
     goals_dom::delete(&db, &id)
+}
+
+#[tauri::command]
+pub fn spend_goal(db: State<SharedDb>, input: SpendInput) -> AppResult<Goal> {
+    goals_dom::spend(&db, input, today())
 }
 
 #[tauri::command]

@@ -496,6 +496,33 @@
     "reopen": "Otwórz ponownie",
     "closedOn": "Zerwana {{date}} przy {{rate}}"
   },
+  "icons": {
+    "more": "Więcej ikon",
+    "title": "Wszystkie ikony",
+    "hint": "Szukaj po angielskiej nazwie, np. car, gift albo heart.",
+    "search": "Szukaj ikon",
+    "none": "Brak ikony o tej nazwie.",
+    "count_one": "{{count}} ikona",
+    "count_few": "{{count}} ikony",
+    "count_many": "{{count}} ikon",
+    "count_other": "{{count}} ikony"
+  },
+  "planned": {
+    "title": "Plany jednorazowe",
+    "new": "Nowy plan",
+    "newTitle": "Nowy plan jednorazowy",
+    "edit": "Edytuj plan jednorazowy",
+    "dialogHint": "Pojedyncza płatność, której się spodziewasz, np. zamówienie za pobraniem albo zwrot. Liczy się w Prognozie, ale nie zmienia żadnego salda, dopóki jej nie zaksięgujesz.",
+    "emptyHint": "Nic nie zaplanowano. Dodaj jednorazowy przychód lub wydatek, którego się spodziewasz, a będzie liczony w Prognozie, dopóki go nie zaksięgujesz.",
+    "on": "Oczekiwane dnia",
+    "overdue": "Zaległe",
+    "done": "Oznacz jako wykonane",
+    "doneShort": "Wykonane",
+    "doneHint": "Księguje plan jako zwykłą operację z datą i kwotą poniżej. Potem znika z tej listy.",
+    "bookedOn": "Data operacji",
+    "booked": "Zaksięgowano",
+    "badge": "Plan"
+  },
   "goals": {
     "subtitle": "Na co oszczędzasz – i ile potrzebujesz co miesiąc.",
     "new": "Nowy cel",
@@ -522,7 +549,11 @@
     "withdraw": "Wypłać",
     "monthlyShare": "Kwota miesięczna",
     "fillUp": "Uzupełnij resztę",
-    "history": "Historia"
+    "history": "Historia",
+    "spend": "Zaksięguj jako operację",
+    "spendHint": "Księguje zakup za oszczędności jako wydatek i archiwizuje cel. Historia oszczędzania zostaje.",
+    "spent": "Zaksięgowano, cel zarchiwizowany",
+    "spentOn": "Zaksięgowano {{date}}:"
   },
   "budgets": {
     "subtitle": "Limity na kategorie – z prognozą, zanim będzie za późno.",
@@ -560,7 +591,12 @@
     "archiveHint": "Ukryte, historia zostaje",
     "distribution": "Gdzie są twoje pieniądze",
     "moved": "Kolejność zapisana",
-    "dragHint": "Przeciągnij konto za uchwyt, aby zmienić kolejność. Obowiązuje na wszystkich listach kont i synchronizuje się z innymi urządzeniami."
+    "dragHint": "Przeciągnij konto za uchwyt, aby zmienić kolejność. Obowiązuje na wszystkich listach kont i synchronizuje się z innymi urządzeniami.",
+    "creditLimit": "Limit kredytowy",
+    "creditLimitHint": "Pokazuje, ile karty jest wykorzystane i ile jeszcze zostało. Saldo się nie zmienia.",
+    "creditOpeningHint": "Przy karcie wpisz zadłużenie jako kwotę ujemną, nie limit.",
+    "creditLine": "{{percent}} % wykorzystane · dostępne {{available}} z {{limit}}",
+    "creditOver": "{{amount}} ponad limit {{limit}}"
   },
   "categories": {
     "subtitle": "Porządek w transakcjach – z podkategoriami, kolorami i ikonami.",

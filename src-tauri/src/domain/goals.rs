@@ -2,6 +2,7 @@ use chrono::{Datelike, Duration, Months, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
+use super::transactions;
 use crate::db::{new_id, now_rfc3339, Db};
 use crate::error::{AppError, AppResult};
 
@@ -29,6 +30,8 @@ pub struct Goal {
 
     pub projected_on: Option<String>,
     pub on_track: Option<bool>,
+    pub spent_on: Option<String>,
+    pub spent_minor: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,7 +67,9 @@ const SELECT: &str = "
            g.note, g.archived,
            coalesce((SELECT sum(amount_minor) FROM goal_allocations a WHERE a.goal_id = g.id AND a.deleted = 0), 0),
            coalesce((SELECT sum(amount_minor) FROM goal_allocations a
-                     WHERE a.goal_id = g.id AND a.deleted = 0 AND a.occurred_on > ?1), 0)
+                     WHERE a.goal_id = g.id AND a.deleted = 0 AND a.occurred_on > ?1), 0),
+           (SELECT max(t.occurred_on) FROM transactions t WHERE t.goal_id = g.id AND t.deleted = 0),
+           (SELECT sum(t.amount_minor) FROM transactions t WHERE t.goal_id = g.id AND t.deleted = 0 AND t.kind = 'expense')
     FROM goals g
     WHERE g.deleted = 0";
 
@@ -123,6 +128,8 @@ fn from_row(r: &Row, today: NaiveDate) -> rusqlite::Result<Goal> {
         avg_monthly_minor: avg_monthly,
         projected_on: projected.map(|d| d.to_string()),
         on_track,
+        spent_on: r.get(12)?,
+        spent_minor: r.get(13)?,
     })
 }
 
@@ -247,6 +254,52 @@ pub fn allocations(conn: &Connection, goal_id: &str) -> AppResult<Vec<Allocation
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpendInput {
+    pub goal_id: String,
+    pub title: String,
+    pub amount_minor: i64,
+    pub occurred_on: String,
+    pub account_id: String,
+    pub category_id: Option<String>,
+    pub note: Option<String>,
+}
+
+pub fn spend(db: &Db, input: SpendInput, today: NaiveDate) -> AppResult<Goal> {
+    let mut conn = db.conn();
+    let tx = conn.transaction()?;
+    let goal = get(&tx, &input.goal_id, today)?;
+    if goal.archived {
+        return Err(AppError::Invalid("goal is archived".into()));
+    }
+    let title = input.title.trim();
+    let tx_input = transactions::TransactionInput {
+        kind: "expense".into(),
+        amount_minor: input.amount_minor,
+        currency: None,
+        occurred_on: input.occurred_on.clone(),
+        occurred_time: None,
+        account_id: input.account_id.clone(),
+        to_account_id: None,
+        to_amount_minor: None,
+        category_id: input.category_id.clone(),
+        counterparty: None,
+        title: if title.is_empty() { goal.title.clone() } else { title.to_owned() },
+        note: input.note.clone(),
+        tags: vec![],
+        debt_id: None,
+        goal_id: Some(goal.id.clone()),
+    };
+    transactions::insert(db, &tx, &tx_input, transactions::SystemLinks::default())?;
+    tx.execute(
+        "UPDATE goals SET archived = 1, updated_hlc = ?2 WHERE id = ?1 AND deleted = 0",
+        params![goal.id, db.hlc.tick()],
+    )?;
+    tx.commit()?;
+    get(&conn, &input.goal_id, today)
+}
+
 pub fn delete(db: &Db, id: &str) -> AppResult<()> {
     let n = db.conn().execute(
         "UPDATE goals SET deleted = 1, updated_hlc = ?2 WHERE id = ?1 AND deleted = 0",
@@ -308,5 +361,57 @@ mod tests {
         assert_eq!(g.saved_minor, 30_000);
         assert_eq!(g.on_track, Some(false));
         assert_eq!(allocations(&db.conn(), &g.id).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_reached_goal_becomes_an_expense_and_is_archived() {
+        let db = Db::open_in_memory().unwrap();
+        let today = d("2026-12-04");
+        let account = crate::domain::accounts::list(&db.conn()).unwrap()[0].clone();
+        let g = upsert(
+            &db,
+            GoalInput {
+                id: None,
+                title: "New bike".into(),
+                target_minor: 50_000,
+                currency: None,
+                target_on: None,
+                account_id: None,
+                color: None,
+                icon: None,
+                note: None,
+                archived: false,
+                initial_minor: Some(50_000),
+            },
+            today,
+        )
+        .unwrap();
+        assert_eq!(g.remaining_minor, 0);
+        assert_eq!(g.spent_on, None);
+
+        let input = |amount_minor: i64| SpendInput {
+            goal_id: g.id.clone(),
+            title: " ".into(),
+            amount_minor,
+            occurred_on: "2026-12-03".into(),
+            account_id: account.id.clone(),
+            category_id: None,
+            note: None,
+        };
+        assert!(spend(&db, input(0), today).is_err());
+        assert!(!get(&db.conn(), &g.id, today).unwrap().archived, "a failed booking leaves the goal as it was");
+
+        let done = spend(&db, input(48_900), today).unwrap();
+        assert!(done.archived);
+        assert_eq!((done.spent_on.as_deref(), done.spent_minor), (Some("2026-12-03"), Some(48_900)));
+        assert_eq!(done.saved_minor, 50_000, "the savings history stays");
+
+        let txs = transactions::list(&db.conn(), &Default::default()).unwrap();
+        assert_eq!(txs.len(), 1);
+        assert_eq!((txs[0].kind.as_str(), txs[0].title.as_str(), txs[0].goal_id.as_deref()), ("expense", "New bike", Some(g.id.as_str())));
+        let after = crate::domain::accounts::get_as_of(&db.conn(), &account.id, today).unwrap();
+        assert_eq!(after.balance_minor, account.balance_minor - 48_900);
+
+        assert!(spend(&db, input(1_000), today).is_err(), "an archived goal can't be booked twice");
     }
 }
