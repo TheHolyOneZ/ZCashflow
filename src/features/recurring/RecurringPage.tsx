@@ -18,12 +18,13 @@ import { displayName } from "@/lib/i18n";
 import { StatTile } from "@/components/stat-tile";
 import { PendingList } from "./PendingList";
 import { RecurringDialog } from "./RecurringDialog";
+import { isOnce } from "./rule-input";
 
 type Filter = "all" | TxKind;
 
 export function RecurringPage() {
   const { t } = useTranslation();
-  const rules = useRecurring().data ?? [];
+  const rules = (useRecurring().data ?? []).filter((r) => !isOnce(r));
   const pending = (useUpcoming(0).data ?? []).filter((o) => o.overdue && !o.autoPost);
   const currency = useAppInfo().data?.mainCurrency ?? "EUR";
   const [filter, setFilter] = useState<Filter>("all");

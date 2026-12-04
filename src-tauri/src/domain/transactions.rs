@@ -825,6 +825,8 @@ mod tests {
                 opening_minor: 10_000,
                 color: None,
                 archived: false,
+                icon: None,
+                credit_limit_minor: None,
             },
         )
         .unwrap();
@@ -956,7 +958,7 @@ mod tests {
         let acc = cash_account(&db);
         let other = accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "Bank".into(), kind: "checking".into(), currency: "EUR".into(), opening_minor: 0, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Bank".into(), kind: "checking".into(), currency: "EUR".into(), opening_minor: 0, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap()
         .id;
@@ -993,7 +995,7 @@ mod tests {
     fn transfers_between_currencies_credit_the_entered_amount() {
         let db = Db::open_in_memory().unwrap();
         let acc = |name: &str, cur: &str| {
-            accounts::upsert(&db, accounts::AccountInput { id: None, name: name.into(), kind: "checking".into(), currency: cur.into(), opening_minor: 0, color: None, archived: false })
+            accounts::upsert(&db, accounts::AccountInput { id: None, name: name.into(), kind: "checking".into(), currency: cur.into(), opening_minor: 0, color: None, archived: false, icon: None, credit_limit_minor: None })
                 .unwrap()
                 .id
         };

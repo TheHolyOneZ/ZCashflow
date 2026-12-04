@@ -24,6 +24,8 @@ export interface Account {
   color: string | null;
   archived: boolean;
   anchorOn: string | null;
+  icon: string | null;
+  creditLimitMinor: number | null;
 }
 
 export interface AccountInput {
@@ -34,6 +36,8 @@ export interface AccountInput {
   openingMinor: number;
   color?: string | null;
   archived?: boolean;
+  icon?: string | null;
+  creditLimitMinor?: number | null;
 }
 
 export interface Category {
@@ -284,6 +288,7 @@ export interface RecurringRule {
   nextOn: string | null;
   monthlyMinor: number;
   postedCount: number;
+  skippedCount: number;
 }
 
 export interface RecurringInput {
@@ -320,6 +325,7 @@ export interface Occurrence {
   debtId: string | null;
   autoPost: boolean;
   overdue: boolean;
+  planned: boolean;
 }
 
 export type DebtDirection = "i_owe" | "owed_to_me";
@@ -436,6 +442,18 @@ export interface Goal {
   avgMonthlyMinor: number;
   projectedOn: string | null;
   onTrack: boolean | null;
+  spentOn: string | null;
+  spentMinor: number | null;
+}
+
+export interface GoalSpendInput {
+  goalId: string;
+  title: string;
+  amountMinor: number;
+  occurredOn: string;
+  accountId: string;
+  categoryId: string | null;
+  note: string | null;
 }
 
 export interface GoalInput {
@@ -597,8 +615,8 @@ export const planning = {
   listRecurring: () => invoke<RecurringRule[]>("list_recurring"),
   upsertRecurring: (input: RecurringInput) => invoke<RecurringRule>("upsert_recurring", { input }),
   deleteRecurring: (id: string) => invoke<void>("delete_recurring", { id }),
-  confirmOccurrence: (ruleId: string, date: string, amountMinor?: number) =>
-    invoke<string>("confirm_occurrence", { ruleId, date, amountMinor }),
+  confirmOccurrence: (ruleId: string, date: string, amountMinor?: number, bookedOn?: string) =>
+    invoke<string>("confirm_occurrence", { ruleId, date, amountMinor, bookedOn }),
   skipOccurrence: (ruleId: string, date: string) => invoke<void>("skip_occurrence", { ruleId, date }),
   upcoming: (days: number) => invoke<Occurrence[]>("upcoming", { days }),
   runScheduler: () => invoke<number>("run_scheduler"),
@@ -621,6 +639,7 @@ export const planning = {
   listGoals: () => invoke<Goal[]>("list_goals"),
   upsertGoal: (input: GoalInput) => invoke<Goal>("upsert_goal", { input }),
   deleteGoal: (id: string) => invoke<void>("delete_goal", { id }),
+  spendGoal: (input: GoalSpendInput) => invoke<Goal>("spend_goal", { input }),
   allocateGoal: (goalId: string, amountMinor: number, date: string, note?: string | null) =>
     invoke<Goal>("allocate_goal", { goalId, amountMinor, date, note }),
   goalAllocations: (goalId: string) => invoke<Allocation[]>("goal_allocations", { goalId }),

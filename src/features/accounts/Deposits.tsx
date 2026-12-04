@@ -118,8 +118,8 @@ function DepositRow({
   return (
     <RowMenu items={items}>
       <li>
-        <button type="button" onClick={onEdit} className="flex w-full flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-surface-2 active:scale-100">
-          <div className="min-w-0 flex-1">
+        <button type="button" onClick={onEdit} className="flex w-full flex-col gap-1.5 px-4 py-3 text-left hover:bg-surface-2 active:scale-100 sm:flex-row sm:items-start sm:gap-3">
+          <div className="min-w-0 sm:flex-1">
             <div className="flex items-center gap-2">
               <span className="truncate font-medium">{d.name}</span>
               {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
@@ -135,12 +135,15 @@ function DepositRow({
               </div>
             )}
           </div>
-          <div className="ml-auto text-right">
-            <div className="text-[11px] text-muted">{t("deposits.interestSoFar")}</div>
-            <Money minor={d.interestMinor} currency={d.currency} tone="auto" className="font-semibold" />
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 sm:block sm:shrink-0 sm:text-right">
+            <div className="flex items-baseline gap-1.5 sm:block">
+              <div className="text-[11px] text-muted">{t("deposits.interestSoFar")}</div>
+              <Money minor={d.interestMinor} currency={d.currency} tone="auto" className="font-semibold" />
+            </div>
             {d.nextPaymentOn && d.nextPaymentMinor !== null && (
               <div className="text-[11.5px] text-muted">
-                {t("deposits.next", { date: formatDay(d.nextPaymentOn) })} ≈ <Money minor={d.nextPaymentMinor} currency={d.currency} />
+                {t("deposits.next", { date: formatDay(d.nextPaymentOn) })} ≈{" "}
+                <Money minor={d.nextPaymentMinor} currency={d.currency} className="whitespace-nowrap" />
               </div>
             )}
           </div>

@@ -477,6 +477,32 @@
     "reopen": "Rouvrir",
     "closedOn": "Clôturé le {{date}} à {{rate}}"
   },
+  "icons": {
+    "more": "Plus d'icônes",
+    "title": "Toutes les icônes",
+    "hint": "La recherche se fait avec le nom anglais, p. ex. car, gift ou heart.",
+    "search": "Rechercher une icône",
+    "none": "Aucune icône de ce nom.",
+    "count_one": "{{count}} icône",
+    "count_many": "{{count}} icônes",
+    "count_other": "{{count}} icônes"
+  },
+  "planned": {
+    "title": "Prévisions ponctuelles",
+    "new": "Nouvelle prévision",
+    "newTitle": "Nouvelle prévision ponctuelle",
+    "edit": "Modifier la prévision",
+    "dialogHint": "Un paiement unique que tu attends, comme une commande payée à la livraison ou un remboursement. Il compte dans les Prévisions mais ne change aucun solde tant que tu ne l'enregistres pas.",
+    "emptyHint": "Rien de prévu. Ajoute une recette ou une dépense ponctuelle que tu attends, elle compte dans les Prévisions jusqu'à ce que tu l'enregistres.",
+    "on": "Prévu le",
+    "overdue": "En retard",
+    "done": "Marquer comme fait",
+    "doneShort": "Fait",
+    "doneHint": "Enregistre la prévision comme une opération normale avec la date et le montant ci-dessous. Elle disparaît ensuite de cette liste.",
+    "bookedOn": "Date de l'opération",
+    "booked": "Enregistré",
+    "badge": "Prévu"
+  },
   "goals": {
     "subtitle": "Pour quoi tu épargnes – et combien il faut chaque mois.",
     "new": "Nouvel objectif",
@@ -503,7 +529,11 @@
     "withdraw": "Retirer",
     "monthlyShare": "Montant mensuel",
     "fillUp": "Compléter le reste",
-    "history": "Historique"
+    "history": "Historique",
+    "spend": "Enregistrer comme opération",
+    "spendHint": "Enregistre ce que tu as acheté avec l'épargne comme dépense et archive l'objectif. L'historique d'épargne reste.",
+    "spent": "Enregistré, objectif archivé",
+    "spentOn": "Enregistré le {{date}} :"
   },
   "budgets": {
     "subtitle": "Des limites par catégorie – avec projection avant qu'il ne soit trop tard.",
@@ -540,7 +570,12 @@
     "archiveHint": "Masqué, l'historique est conservé",
     "distribution": "Où est ton argent",
     "moved": "Ordre enregistré",
-    "dragHint": "Fais glisser un compte par sa poignée pour changer l'ordre. Il s'applique à toutes les listes de comptes et se synchronise avec tes autres appareils."
+    "dragHint": "Fais glisser un compte par sa poignée pour changer l'ordre. Il s'applique à toutes les listes de comptes et se synchronise avec tes autres appareils.",
+    "creditLimit": "Plafond de crédit",
+    "creditLimitHint": "Indique la part utilisée de la carte et ce qui reste disponible. Le solde ne change pas.",
+    "creditOpeningHint": "Pour une carte, saisis ce que tu dois en montant négatif, pas le plafond.",
+    "creditLine": "{{percent}} % utilisé · {{available}} disponibles sur {{limit}}",
+    "creditOver": "{{amount}} au-dessus du plafond de {{limit}}"
   },
   "categories": {
     "subtitle": "De l'ordre dans tes opérations – avec sous-catégories, couleurs et icônes.",

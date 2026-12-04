@@ -458,6 +458,31 @@
     "reopen": "Reopen",
     "closedOn": "Closed on {{date}} at {{rate}}"
   },
+  "icons": {
+    "more": "More icons",
+    "title": "All icons",
+    "hint": "Search by the English name, e.g. car, gift or heart.",
+    "search": "Search icons",
+    "none": "No icon with that name.",
+    "count_one": "{{count}} icon",
+    "count_other": "{{count}} icons"
+  },
+  "planned": {
+    "title": "One-time plans",
+    "new": "New plan",
+    "newTitle": "New one-time plan",
+    "edit": "Edit one-time plan",
+    "dialogHint": "A single payment you expect, like a cash-on-delivery order or a refund. It counts in the Outlook but doesn't change any balance until you book it.",
+    "emptyHint": "Nothing planned. Add a one-time income or expense you expect, and it counts in the Outlook until you book it.",
+    "on": "Expected on",
+    "overdue": "Overdue",
+    "done": "Mark as done",
+    "doneShort": "Done",
+    "doneHint": "Books it as a normal transaction with the date and amount below. It then leaves this list.",
+    "bookedOn": "Booked on",
+    "booked": "Booked",
+    "badge": "Planned"
+  },
   "goals": {
     "subtitle": "What you're saving for – and how much you need each month.",
     "new": "New goal",
@@ -484,7 +509,11 @@
     "withdraw": "Withdraw",
     "monthlyShare": "Monthly amount",
     "fillUp": "Fill up the rest",
-    "history": "History"
+    "history": "History",
+    "spend": "Book as transaction",
+    "spendHint": "Books what you bought with the savings as an expense and archives the goal. Its savings history stays.",
+    "spent": "Booked, goal archived",
+    "spentOn": "Booked on {{date}}:"
   },
   "budgets": {
     "subtitle": "Limits per category – with a projection before it's too late.",
@@ -520,7 +549,12 @@
     "archiveHint": "Hidden, history is kept",
     "distribution": "Where your money is",
     "moved": "Order saved",
-    "dragHint": "Drag an account by its handle to change the order. Every account list uses it, and it syncs to your other devices."
+    "dragHint": "Drag an account by its handle to change the order. Every account list uses it, and it syncs to your other devices.",
+    "creditLimit": "Credit limit",
+    "creditLimitHint": "Shows how much of the card is used and how much is still available. It doesn't change the balance.",
+    "creditOpeningHint": "For a card, enter what you owe as a negative amount, not the limit.",
+    "creditLine": "{{percent}}% used · {{available}} of {{limit}} available",
+    "creditOver": "{{amount}} over the limit of {{limit}}"
   },
   "categories": {
     "subtitle": "Order for your bookings – with subcategories, colors and icons.",

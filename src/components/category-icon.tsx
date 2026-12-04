@@ -43,10 +43,16 @@ import {
   Wifi,
   Wrench,
   Zap,
+  Ellipsis,
   type LucideIcon,
 } from "lucide-react";
-import type { Category, TxKind } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Account, AccountKind, Category, TxKind } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { searchIcons, useIconLibrary } from "@/lib/icon-library";
+import { Dialog } from "@/components/ui/dialog";
+import { SearchInput } from "@/components/ui/inputs";
 
 export const icons: Record<string, LucideIcon> = {
   "shopping-basket": ShoppingBasket,
@@ -94,8 +100,26 @@ export const icons: Record<string, LucideIcon> = {
   "circle-dashed": CircleDashed,
 };
 
+export const KIND_ICON: Record<AccountKind, string> = {
+  cash: "banknote",
+  checking: "landmark",
+  savings: "piggy-bank",
+  credit: "receipt",
+  other: "coins",
+};
+
+export function accountIcon(a: Pick<Account, "icon" | "kind">): string {
+  return a.icon || KIND_ICON[a.kind];
+}
+
+export function useIcon(name: string | null | undefined): LucideIcon {
+  const curated = name ? icons[name] : undefined;
+  const lib = useIconLibrary(!!name && !curated);
+  return curated ?? (name ? lib?.[name] : undefined) ?? CircleDashed;
+}
+
 export function NamedIcon({ name, className }: { name: string | null | undefined; className?: string }) {
-  const Icon = (name && icons[name]) || CircleDashed;
+  const Icon = useIcon(name);
   return <Icon className={className} />;
 }
 
@@ -111,7 +135,8 @@ export function IconTile({
   iconClassName?: string;
 }) {
   const c = color ?? "var(--muted)";
-  const Icon = typeof icon === "string" || icon == null ? (icon && icons[icon]) || CircleDashed : icon;
+  const named = useIcon(typeof icon === "string" ? icon : null);
+  const Icon = typeof icon === "function" || (typeof icon === "object" && icon !== null) ? icon : named;
   return (
     <span
       aria-hidden
@@ -148,28 +173,117 @@ export function IconPicker({
   color: string | null;
   onChange: (name: string) => void;
 }) {
+  const { t } = useTranslation();
+  const [more, setMore] = useState(false);
+  const names = value && !icons[value] ? [value, ...Object.keys(icons)] : Object.keys(icons);
   return (
-    <div className="grid grid-cols-8 gap-1 sm:grid-cols-10" role="radiogroup">
-      {Object.entries(icons).map(([name, Icon]) => {
-        const active = value === name;
-        return (
-          <button
-            key={name}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            aria-label={name}
-            onClick={() => onChange(name)}
-            className={cn(
-              "flex aspect-square items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              active && "text-white hover:text-white",
-            )}
-            style={active ? { backgroundColor: color ?? "var(--accent)" } : undefined}
-          >
-            <Icon className="size-4" />
-          </button>
-        );
-      })}
+    <>
+      <div className="grid grid-cols-8 gap-1 sm:grid-cols-10" role="radiogroup">
+        {names.map((name) => (
+          <IconChoice key={name} name={name} active={value === name} color={color} onPick={onChange} />
+        ))}
+        <button
+          type="button"
+          aria-label={t("icons.more")}
+          title={t("icons.more")}
+          onClick={() => setMore(true)}
+          className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-border text-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Ellipsis className="size-4" />
+        </button>
+      </div>
+      <Dialog open={more} onOpenChange={setMore} title={t("icons.title")} description={t("icons.hint")}>
+        {more && (
+          <IconLibraryPicker
+            value={value}
+            color={color}
+            onPick={(name) => {
+              onChange(name);
+              setMore(false);
+            }}
+          />
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+function IconChoice({
+  name,
+  active,
+  color,
+  onPick,
+  icon,
+}: {
+  name: string;
+  active: boolean;
+  color: string | null;
+  onPick: (name: string) => void;
+  icon?: LucideIcon;
+}) {
+  const named = useIcon(icon ? null : name);
+  const Icon = icon ?? named;
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      aria-label={name}
+      title={name}
+      onClick={() => onPick(name)}
+      className={cn(
+        "flex aspect-square items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        active && "text-white hover:text-white",
+      )}
+      style={active ? { backgroundColor: color ?? "var(--accent)" } : undefined}
+    >
+      <Icon className="size-4" />
+    </button>
+  );
+}
+
+const PAGE = 160;
+
+function IconLibraryPicker({ value, color, onPick }: { value: string | null; color: string | null; onPick: (name: string) => void }) {
+  const { t } = useTranslation();
+  const lib = useIconLibrary(true);
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  const end = useRef<HTMLDivElement>(null);
+  const names = useMemo(() => {
+    if (!lib) return [];
+    const taken = new Set(Object.values(icons));
+    const rest = Object.keys(lib).filter((n) => !taken.has(lib[n]));
+    return [...Object.keys(icons), ...rest];
+  }, [lib]);
+  const hits = useMemo(() => searchIcons(names, query), [names, query]);
+  useEffect(() => setShown(PAGE), [query]);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || shown >= hits.length) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setShown((n) => n + PAGE), { rootMargin: "240px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown, hits.length]);
+
+  return (
+    <div className="flex min-h-0 flex-col gap-3">
+      <SearchInput value={query} onChange={setQuery} placeholder={t("icons.search")} aria-label={t("icons.search")} />
+      {!lib ? (
+        <p className="py-10 text-center text-[13px] text-muted">{t("common.loading")}</p>
+      ) : hits.length === 0 ? (
+        <p className="py-10 text-center text-[13px] text-muted">{t("icons.none")}</p>
+      ) : (
+        <div className="-mx-1 max-h-[50dvh] overflow-y-auto px-1 sm:max-h-[22rem]">
+          <div className="grid grid-cols-7 gap-1 sm:grid-cols-9" role="radiogroup" aria-label={t("icons.title")}>
+            {hits.slice(0, shown).map((name) => (
+              <IconChoice key={name} name={name} icon={icons[name] ?? lib[name]} active={value === name} color={color} onPick={onPick} />
+            ))}
+          </div>
+          <div ref={end} className="h-px" />
+        </div>
+      )}
+      <p className="text-[11.5px] text-muted">{t("icons.count", { count: hits.length })}</p>
     </div>
   );
 }

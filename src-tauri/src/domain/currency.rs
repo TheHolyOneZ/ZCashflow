@@ -98,7 +98,7 @@ mod tests {
         assert_eq!(main_currency(&db.conn()).unwrap(), "EUR", "only EUR accounts exist");
         accounts::upsert(
             &db,
-            accounts::AccountInput { id: None, name: "Card".into(), kind: "credit".into(), currency: "usd".into(), opening_minor: 0, color: None, archived: false },
+            accounts::AccountInput { id: None, name: "Card".into(), kind: "credit".into(), currency: "usd".into(), opening_minor: 0, color: None, archived: false, icon: None, credit_limit_minor: None },
         )
         .unwrap();
         assert_eq!(main_currency(&db.conn()).unwrap(), "USD", "the chosen default wins once an account uses it");

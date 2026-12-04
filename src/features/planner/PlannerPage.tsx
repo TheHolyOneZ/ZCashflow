@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, PageHeader } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
-import { Money } from "@/components/ui/extra";
+import { Badge, Money } from "@/components/ui/extra";
 import { BalanceForecastChart, ChartAccountPicker, useForecastView } from "@/components/forecast-view";
 import { movementEffect } from "@/components/charts";
 import { BudgetPlanPicker } from "@/features/budgets/BudgetPlanPicker";
+import { PlannedCard } from "./PlannedCard";
 import { CategoryIcon } from "@/components/category-icon";
 import type { MonthPreview, Occurrence } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -65,6 +66,8 @@ export function PlannerPage() {
         {preview && <PaymentCalendar preview={preview} accountIds={view?.accountIds ?? null} />}
         {preview && <MonthItems items={preview.items} accountIds={view?.accountIds ?? null} />}
       </div>
+
+      <PlannedCard />
 
       <Card>
         <CardHeader
@@ -346,7 +349,10 @@ export function OccurrenceList({ items, showDate, accountIds = null }: { items: 
           <li key={`${o.ruleId}:${o.date}`} className="flex items-center gap-3 rounded-lg px-3 py-1.5">
             <CategoryIcon category={categories.find((c) => c.id === o.categoryId)} kind={o.kind} debt={!!o.debtId} className="size-7" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{o.title}</div>
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-[13px] font-medium">{o.title}</span>
+                {o.planned && <Badge className="shrink-0">{t("planned.badge")}</Badge>}
+              </div>
               {showDate && (
                 <div className="text-[11px] text-muted">
                   {o.overdue && !o.autoPost ? t("planner.awaiting") : days <= 7 ? relativeDays(days) : formatDay(o.date)}

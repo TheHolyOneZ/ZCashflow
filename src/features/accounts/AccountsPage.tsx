@@ -19,25 +19,18 @@ import {
   SwitchRow,
   parseSignedMoney,
 } from "@/components/ui/extra";
-import { IconTile } from "@/components/category-icon";
+import { IconPicker, IconTile, KIND_ICON, accountIcon } from "@/components/category-icon";
 import { StatTile } from "@/components/stat-tile";
 import { api, planning, type Account, type AccountKind } from "@/lib/api";
 import { activeLocale, displayName } from "@/lib/i18n";
 import { currencyItems } from "@/lib/currencies";
-import { minorToInput } from "@/lib/money";
+import { formatMoney, minorToInput, parseMoney } from "@/lib/money";
 import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { formatRate } from "@/lib/rate";
+import { creditState } from "@/lib/credit";
 import { moveId, sameOrder, shiftId, type DropSide } from "@/lib/reorder";
 import { useAccounts, useAppInfo, useAppMutation, useDeposits } from "@/lib/queries";
-
-const KIND_ICON: Record<AccountKind, string> = {
-  cash: "banknote",
-  checking: "landmark",
-  savings: "piggy-bank",
-  credit: "receipt",
-  other: "coins",
-};
 
 interface DragState {
   id: string;
@@ -214,7 +207,7 @@ export function AccountsPage() {
                       a.archived && "opacity-55",
                     )}
                   >
-                    <IconTile icon={KIND_ICON[a.kind]} color={a.color ?? "var(--accent)"} />
+                    <IconTile icon={accountIcon(a)} color={a.color ?? "var(--accent)"} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-medium">{displayName(a)}</span>
@@ -228,6 +221,7 @@ export function AccountsPage() {
                       <div className="text-[12px] text-muted">
                         {t(`account.kinds.${a.kind}`)} · {a.currency}
                       </div>
+                      {a.kind === "credit" && a.creditLimitMinor !== null && <CreditLine account={a} limit={a.creditLimitMinor} />}
                     </div>
                     <Money minor={a.balanceMinor} currency={a.currency} tone="auto" className="font-semibold" />
                   </button>
@@ -249,7 +243,7 @@ export function AccountsPage() {
           className="pointer-events-none fixed z-[90] flex items-center gap-2 rounded-xl border border-accent/50 bg-surface px-3 py-2 text-[13px] font-medium shadow-2xl"
           style={{ left: drag.x + 14, top: drag.y + 10 }}
         >
-          <IconTile icon={KIND_ICON[dragged.kind]} color={dragged.color ?? "var(--accent)"} className="size-6 rounded-md" iconClassName="size-3.5" />
+          <IconTile icon={accountIcon(dragged)} color={dragged.color ?? "var(--accent)"} className="size-6 rounded-md" iconClassName="size-3.5" />
           {displayName(dragged)}
         </div>
       )}
@@ -271,12 +265,23 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
     account ? minorToInput(account.openingMinor, account.currency, activeLocale()) : "",
   );
   const [color, setColor] = useState<string | null>(account?.color ?? "#2563eb");
+  const [icon, setIcon] = useState<string | null>(account?.icon ?? null);
+  const [limit, setLimit] = useState(
+    account?.creditLimitMinor ? minorToInput(account.creditLimitMinor, account.currency, activeLocale()) : "",
+  );
+  const [limitError, setLimitError] = useState(false);
   const [archived, setArchived] = useState(account?.archived ?? false);
   const save = useAppMutation(api.upsertAccount, { success: t("common.saved") });
   const del = useAppMutation(planning.deleteAccount, { success: t("common.deleted") });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const limitMinor = kind === "credit" && limit.trim() ? parseMoney(limit, currency) : null;
+    if (kind === "credit" && limit.trim() && !limitMinor) {
+      setLimitError(true);
+      document.getElementById("acc-limit")?.focus();
+      return;
+    }
     try {
       await save.mutateAsync({
         id: account?.id,
@@ -286,6 +291,8 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
         openingMinor: opening.trim() ? (parseSignedMoney(opening, currency) ?? 0) : 0,
         color,
         archived,
+        icon,
+        creditLimitMinor: limitMinor,
       });
       onDone();
     } catch {
@@ -317,6 +324,21 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
           />
         </Field>
       </div>
+      {kind === "credit" && (
+        <Field label={t("accounts.creditLimit")} htmlFor="acc-limit" hint={t("common.optional")}>
+          <MoneyInput
+            id="acc-limit"
+            value={limit}
+            currency={currency}
+            invalid={limitError}
+            onChange={(v) => {
+              setLimit(v);
+              setLimitError(false);
+            }}
+          />
+          <span className="text-[12px] text-muted">{t("accounts.creditLimitHint")}</span>
+        </Field>
+      )}
       {account?.anchorOn ? (
         <p className="rounded-xl bg-surface-2/60 px-3.5 py-2.5 text-[12.5px] text-muted">
           {t("balance.anchored", { date: formatDay(account.anchorOn) })}
@@ -324,10 +346,14 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
       ) : (
         <Field label={t("accounts.opening")} htmlFor="acc-opening" hint={t("accounts.openingHint")}>
           <MoneyInput id="acc-opening" value={opening} onChange={setOpening} currency={currency} allowNegative />
+          {kind === "credit" && <span className="text-[12px] text-muted">{t("accounts.creditOpeningHint")}</span>}
         </Field>
       )}
       <Field label={t("common.color")}>
         <ColorSwatches value={color} onChange={setColor} />
+      </Field>
+      <Field label={t("common.icon")}>
+        <IconPicker value={icon ?? KIND_ICON[kind]} color={color} onChange={setIcon} />
       </Field>
       {account && <SwitchRow label={t("common.archive")} hint={t("accounts.archiveHint")} checked={archived} onCheckedChange={setArchived} />}
       <FormFooter
@@ -348,6 +374,28 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
         }
       />
     </form>
+  );
+}
+
+function CreditLine({ account: a, limit }: { account: Account; limit: number }) {
+  const { t } = useTranslation();
+  const c = creditState(a.balanceMinor, limit);
+  const loc = activeLocale();
+  const money = (minor: number) => formatMoney(minor, a.currency, loc);
+  return (
+    <div className="mt-1.5 flex flex-col gap-1">
+      <div className="h-1.5 w-full max-w-64 overflow-hidden rounded-full bg-surface-2">
+        <div
+          className={cn("h-full rounded-full", c.overMinor > 0 ? "bg-expense" : c.usedPercent >= 80 ? "bg-warn" : "bg-accent")}
+          style={{ width: `${Math.min(100, c.usedPercent)}%` }}
+        />
+      </div>
+      <div className={cn("text-[11.5px]", c.overMinor > 0 ? "text-expense" : "text-muted")}>
+        {c.overMinor > 0
+          ? t("accounts.creditOver", { amount: money(c.overMinor), limit: money(limit) })
+          : t("accounts.creditLine", { percent: c.usedPercent, available: money(c.availableMinor), limit: money(limit) })}
+      </div>
+    </div>
   );
 }
 
