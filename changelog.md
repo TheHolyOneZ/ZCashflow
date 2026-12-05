@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.12
+
+### Added
+
+- ZCashflow in Simplified Chinese (#60). Pick *中文* under *Settings → General → Language* or during setup. New setups in Chinese suggest the yuan (CNY) as currency, and the Windows installer can be shown in Chinese too. The translation is by Vannnesa, thanks a lot.
+
+### Notes
+
+- No database or sync schema change. 1.8.11 and older 1.7/1.8 devices still sync.
+
 ## 1.8.11
 
 ### Added

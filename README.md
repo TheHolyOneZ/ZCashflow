@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.11](#-whats-new-in-1811)
+- [What's new in 1.8.12](#-whats-new-in-1812)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,13 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.11
+## 🆕 What's new in 1.8.12
+
+- **简体中文** (#60) – ZCashflow now speaks Simplified Chinese. Pick *中文* under *Settings → General → Language* or during setup. Translated by Vannnesa, thank you.
+
+No database or sync schema change – 1.8.11 and older 1.7/1.8 devices still sync.
+
+### 1.8.11
 
 - **One-time plans** (#59) – *Outlook → One-time plans → New plan*: a single income or expense you expect, like a cash-on-delivery order or a refund. It counts in the forecast and the month plan but doesn't touch any balance until you choose *Mark as done*, which books it with the date and amount you enter.
 - **Credit limit for cards** (#54) – a credit card account can have a *Credit limit*. The account list shows how much of it is used, what's still available and when the card is over the limit. The balance stays what you owe, so net worth is right.
@@ -706,7 +712,7 @@ You don't need every toolchain locally – GitHub builds everything:
   - *Actions → Build → Run workflow* builds selected platforms as artifacts.
   - Pushing a version tag builds **all** platforms and creates a **draft release** with consistently named files and `SHA256SUMS.txt`:
     ```sh
-    git tag v1.8.11 && git push origin v1.8.11
+    git tag v1.8.12 && git push origin v1.8.12
     ```
   - Android signing uses the repository secrets `ANDROID_KEYSTORE_B64` (base64 of the keystore) and `ANDROID_KEY_PASSWORD`.
 
