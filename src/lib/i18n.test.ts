@@ -7,8 +7,9 @@ import itLocale from "@/locales/it.json";
 import pl from "@/locales/pl.json";
 import ru from "@/locales/ru.json";
 import tr from "@/locales/tr.json";
+import zh from "@/locales/zh.json";
 
-const locales: Record<string, object> = { de, en, es, fr, it: itLocale, pl, ru, tr };
+const locales: Record<string, object> = { de, en, es, fr, it: itLocale, pl, ru, tr, zh };
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
 function keys(obj: object, prefix = ""): string[] {

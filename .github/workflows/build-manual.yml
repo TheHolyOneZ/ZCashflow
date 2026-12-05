@@ -1,0 +1,116 @@
+name: Build (manual)
+
+# Manual build: run it from the Actions tab ("Run workflow").
+# Produces a portable web bundle and/or desktop installers as downloadable artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What to build"
+        type: choice
+        default: desktop
+        options:
+          - desktop
+          - web
+          - all
+      platforms:
+        description: "Desktop platforms (comma separated: linux,windows,macos)"
+        type: string
+        default: "linux,windows"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-manual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: web bundle
+    if: ${{ inputs.target == 'web' || inputs.target == 'all' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zcashflow-web
+          path: dist
+          if-no-files-found: error
+
+  desktop:
+    name: desktop (${{ matrix.name }})
+    if: ${{ inputs.target == 'desktop' || inputs.target == 'all' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos
+    steps:
+      - name: Skip (not selected)
+        if: ${{ !contains(inputs.platforms, matrix.name) }}
+        run: echo "not selected"
+
+      - uses: actions/checkout@v4
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+
+      - name: System dependencies (Linux)
+        if: ${{ contains(inputs.platforms, matrix.name) && matrix.name == 'linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+      - uses: swatinem/rust-cache@v2
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+        with:
+          workspaces: src-tauri
+
+      - name: Build installers
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm tauri build
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ contains(inputs.platforms, matrix.name) }}
+        with:
+          name: zcashflow-${{ matrix.name }}
+          path: |
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.rpm
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/**/*-setup.exe
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.dmg
+          if-no-files-found: error
