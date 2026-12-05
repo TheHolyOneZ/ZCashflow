@@ -213,7 +213,7 @@ See [changelog.md](changelog.md) for the full change list.
 | 🔮 **Knows what's coming** | Recurring payments, installments and savings goals feed a forecast: how much you'll have at the end of the month and how much you can safely spend per day. |
 | 🧾 **Receipts that type themselves** | Snap a receipt – date, total and merchant are recognized on the device. Optionally refined by a local AI model. |
 | ⚡ **Two minutes a day** | The *Simple* view is built for a daily routine: enter today's spending, drop today's receipts, done. |
-| 🎨 **Yours** | Light, dark and midnight themes, 9 accent colors, 4 fonts, density, corner style, size, a privacy blur – and 8 languages. |
+| 🎨 **Yours** | Light, dark and midnight themes, 9 accent colors, 4 fonts, density, corner style, size, a privacy blur – and 9 languages. |
 
 ---
 

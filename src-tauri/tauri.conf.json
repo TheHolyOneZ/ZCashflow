@@ -57,7 +57,8 @@
           "Italian",
           "Polish",
           "Russian",
-          "Turkish"
+          "Turkish",
+          "SimpChinese"
         ],
         "displayLanguageSelector": true,
         "installMode": "currentUser"
