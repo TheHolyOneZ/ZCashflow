@@ -8,6 +8,7 @@ import it from "@/locales/it.json";
 import pl from "@/locales/pl.json";
 import ru from "@/locales/ru.json";
 import tr from "@/locales/tr.json";
+import zh from "@/locales/zh.json";
 
 export const languages = [
   { code: "de", label: "Deutsch", locale: "de-DE" },
@@ -18,6 +19,7 @@ export const languages = [
   { code: "pl", label: "Polski", locale: "pl-PL" },
   { code: "ru", label: "Русский", locale: "ru-RU" },
   { code: "tr", label: "Türkçe", locale: "tr-TR" },
+  { code: "zh", label: "中文", locale: "zh-CN" },
 ] as const;
 
 export type LanguageCode = (typeof languages)[number]["code"];
@@ -44,6 +46,7 @@ i18n.use(initReactI18next).init({
     pl: { translation: pl },
     ru: { translation: ru },
     tr: { translation: tr },
+    zh: { translation: zh },
   },
   lng: initialLanguage(),
   fallbackLng: "en",
@@ -59,7 +62,7 @@ i18n.on("languageChanged", (lng) => {
 });
 document.documentElement.lang = i18n.language;
 
-const LANGUAGE_CURRENCY: Partial<Record<LanguageCode, string>> = { pl: "PLN", ru: "RUB", tr: "TRY" };
+const LANGUAGE_CURRENCY: Partial<Record<LanguageCode, string>> = { pl: "PLN", ru: "RUB", tr: "TRY", zh: "CNY" };
 
 export function suggestedCurrency(language: string): string | null {
   return LANGUAGE_CURRENCY[language as LanguageCode] ?? null;

@@ -14,7 +14,7 @@ encrypted, over your own Wi-Fi.
   <a href="https://github.com/TheHolyOneZ/ZCashflow/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/TheHolyOneZ/ZCashflow?style=flat-square&color=14b8a6&label=release"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-14b8a6?style=flat-square"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-0f766e?style=flat-square">
-  <img alt="Languages" src="https://img.shields.io/badge/languages-8-0f766e?style=flat-square">
+  <img alt="Languages" src="https://img.shields.io/badge/languages-9-0f766e?style=flat-square">
   <a href="https://ko-fi.com/theholyonez"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?style=flat-square&logo=ko-fi&logoColor=white"></a>
 </p>
 
@@ -325,7 +325,7 @@ See [changelog.md](changelog.md) for the full change list.
 </tr>
 </table>
 
-**Also included:** 8 languages (English, Deutsch, Español, Français, Italiano, Polski, Русский, Türkçe) · light / dark / midnight themes · accent colors, fonts, density, corner radius, interface size · privacy mode that blurs every amount (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>) · custom title bar · command palette · system notifications · CSV / ZIP export and CSV import · every ISO currency, optional hiding of the currency symbol and red expenses without a minus · full database backup · demo data to explore · factory reset with backup.
+**Also included:** 9 languages (English, Deutsch, Español, Français, Italiano, Polski, Русский, Türkçe, 中文) · light / dark / midnight themes · accent colors, fonts, density, corner radius, interface size · privacy mode that blurs every amount (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>) · custom title bar · command palette · system notifications · CSV / ZIP export and CSV import · every ISO currency, optional hiding of the currency symbol and red expenses without a minus · full database backup · demo data to explore · factory reset with backup.
 
 ---
 
