@@ -122,6 +122,7 @@
     "span": "Période",
     "month": "Mois",
     "year": "Année",
+    "custom": "Personnalisée",
     "emptyExpenses": "Aucune dépense sur cette période.",
     "emptyIncome": "Aucun revenu sur cette période.",
     "direct": "Enregistré directement dans la catégorie principale"
@@ -150,7 +151,10 @@
     "salary": "Salaire",
     "other_income": "Autres revenus",
     "uncategorized": "Sans catégorie",
-    "choose": "Choisir une catégorie"
+    "choose": "Choisir une catégorie",
+    "search": "Rechercher une catégorie",
+    "noMatch": "Aucune catégorie de ce nom.",
+    "noSub": "sans sous-catégorie"
   },
   "dashboard": {
     "balance": "Solde total",
@@ -325,6 +329,8 @@
     "until": "jusqu'au {{date}}",
     "variableHintRest": "au prorata des jours restants",
     "balanceToday": "Solde aujourd'hui",
+    "bookedIncome": "Déjà reçu ce mois-ci",
+    "bookedExpense": "Déjà dépensé ce mois-ci",
     "restOfMonth": "Reste de {{month}}",
     "forecastNote": "La prévision inclut des dépenses courantes d'environ {{amount}} par jour (moyenne des 90 derniers jours).",
     "allPayments_many": "{{count}} paiements prévus",
@@ -1168,7 +1174,14 @@
     "categoryPath": "Une colonne",
     "categorySplit": "Principale + sous",
     "categoryPathHint": "p. ex. Bureau > Thé",
-    "categorySplitHint": "ajoute les colonnes main_category et subcategory pour les filtres et tableaux croisés"
+    "categorySplitHint": "ajoute les colonnes main_category et subcategory pour les filtres et tableaux croisés",
+    "balanceRows": "Report et solde final",
+    "balanceRowsOff": "Ne pas inclure",
+    "balanceRowsOn": "En lignes",
+    "balanceRowsOffHint": "seulement les opérations",
+    "balanceRowsOnHint": "première ligne : le report sur la période, dernière ligne : le solde à la fin. L'import du fichier ignore les deux",
+    "openingRow": "Report",
+    "closingRow": "Solde à la fin"
   },
   "forecastView": {
     "allAccounts": "Tous les comptes",

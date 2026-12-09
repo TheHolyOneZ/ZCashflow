@@ -426,6 +426,7 @@ pub fn export_csv(app: tauri::AppHandle, db: State<SharedDb>, path: String) -> A
         filter: None,
         expense_minus: true,
         split_categories: false,
+        balance_rows: false,
     };
     let out = export::export(&db.conn(), &opts, today())?;
     write_target(&app, &path, &out.bytes)?;

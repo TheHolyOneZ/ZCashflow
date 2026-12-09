@@ -120,6 +120,7 @@
     "span": "Zeitraum",
     "month": "Monat",
     "year": "Jahr",
+    "custom": "Eigener",
     "emptyExpenses": "Keine Ausgaben in diesem Zeitraum.",
     "emptyIncome": "Keine Einnahmen in diesem Zeitraum.",
     "direct": "Direkt auf der Hauptkategorie gebucht"
@@ -148,7 +149,10 @@
     "salary": "Gehalt",
     "other_income": "Sonstige Einnahmen",
     "uncategorized": "Ohne Kategorie",
-    "choose": "Kategorie wählen"
+    "choose": "Kategorie wählen",
+    "search": "Kategorien suchen",
+    "noMatch": "Keine Kategorie mit diesem Namen.",
+    "noSub": "ohne Unterkategorie"
   },
   "dashboard": {
     "balance": "Kontostand gesamt",
@@ -314,6 +318,8 @@
     "until": "bis {{date}}",
     "variableHintRest": "anteilig für die restlichen Tage",
     "balanceToday": "Kontostand heute",
+    "bookedIncome": "Diesen Monat schon eingegangen",
+    "bookedExpense": "Diesen Monat schon ausgegeben",
     "restOfMonth": "Rest von {{month}}",
     "forecastNote": "Prognose inkl. Alltagsausgaben von ca. {{amount}} pro Tag (Ø der letzten 90 Tage).",
     "budgets": "Budgets",
@@ -1129,7 +1135,14 @@
     "categoryPath": "Eine Spalte",
     "categorySplit": "Haupt + Unter",
     "categoryPathHint": "z. B. Büro > Tee",
-    "categorySplitHint": "zusätzliche Spalten main_category und subcategory für Filter und Pivot-Tabellen"
+    "categorySplitHint": "zusätzliche Spalten main_category und subcategory für Filter und Pivot-Tabellen",
+    "balanceRows": "Übertrag und Endstand",
+    "balanceRowsOff": "Weglassen",
+    "balanceRowsOn": "Als Zeilen",
+    "balanceRowsOffHint": "nur die Buchungen",
+    "balanceRowsOnHint": "erste Zeile: Übertrag in den Zeitraum, letzte Zeile: Kontostand am Ende. Beim Import werden beide übersprungen",
+    "openingRow": "Übertrag",
+    "closingRow": "Kontostand am Ende"
   },
   "forecastView": {
     "allAccounts": "Alle Konten",

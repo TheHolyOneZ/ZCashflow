@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { ChevronLeft, ChevronRight, PieChart as PieIcon } from "lucide-react";
-import { addMonths, addYears, endOfYear, startOfYear } from "date-fns";
+import { addMonths, addYears, endOfYear, parseISO, startOfYear } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/field";
 import { Card, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
@@ -14,6 +15,7 @@ import { breakdown, currenciesOf, nodeTotal, type BreakdownNode } from "@/lib/br
 import { cn } from "@/lib/cn";
 import { isoDate, monthLabel, monthRange } from "@/lib/dates";
 import { percent } from "@/lib/format";
+import { orderedRange, shiftRange } from "@/lib/period";
 import { displayName } from "@/lib/i18n";
 import { useAppInfo, useCategories, useCategoryTotals } from "@/lib/queries";
 import { useSwipe } from "@/lib/swipe";
@@ -21,8 +23,9 @@ import { useStatsView, type Span } from "./view";
 
 const PALETTE = ["#e76f51", "#f4a261", "#e9c46a", "#2a9d8f", "#264653", "#8ab17d", "#b5838d", "#6d597a", "#457b9d", "#c9ada7"];
 
-function rangeOf(span: Span, at: Date) {
-  return span === "month" ? monthRange(at) : { from: isoDate(startOfYear(at)), to: isoDate(endOfYear(at)) };
+function rangeOf(span: Span, at: Date, from: string, to: string) {
+  if (span === "custom" && from && to) return orderedRange(from, to);
+  return span === "year" ? { from: isoDate(startOfYear(at)), to: isoDate(endOfYear(at)) } : monthRange(at);
 }
 
 export function StatisticsPage() {
@@ -30,9 +33,9 @@ export function StatisticsPage() {
   const navigate = useNavigate();
   const categories = useCategories().data ?? [];
   const main = useAppInfo().data?.mainCurrency;
-  const { span, at, tab, picked, expanded: openIds, update } = useStatsView();
+  const { span, at, from, to, tab, picked, expanded: openIds, update } = useStatsView();
   const expanded = useMemo(() => new Set(openIds), [openIds]);
-  const range = rangeOf(span, at);
+  const range = rangeOf(span, at, from, to);
   const sums = useCategoryTotals({ from: range.from, to: range.to }).data ?? [];
   const currencies = currenciesOf(sums, main);
   const currency = picked && currencies.includes(picked) ? picked : (currencies[0] ?? main ?? "EUR");
@@ -44,13 +47,16 @@ export function StatisticsPage() {
   const total = nodeTotal(nodes);
   const colorOf = (n: BreakdownNode, i: number) => n.category?.color ?? (n.category ? PALETTE[i % PALETTE.length] : "var(--muted)");
   const slices = nodes.map((n, i) => ({ id: n.id, value: n.total, color: colorOf(n, i) }));
-  const label =
-    span === "month"
-      ? monthLabel(at)
-      : String(at.getFullYear());
+  const label = span === "year" ? String(at.getFullYear()) : monthLabel(at);
   const step = (by: number) => {
     const view = useStatsView.getState();
-    update({ at: view.span === "month" ? addMonths(view.at, by) : addYears(view.at, by) });
+    if (view.span === "custom") update(shiftRange(rangeOf(view.span, view.at, view.from, view.to), by));
+    else update({ at: view.span === "month" ? addMonths(view.at, by) : addYears(view.at, by) });
+  };
+  const setSpan = (next: Span) => {
+    if (next === span) return;
+    if (next === "custom") update({ span: next, from: range.from, to: range.to });
+    else update({ span: next, at: span === "custom" ? parseISO(range.from) : at });
   };
   const swipe = useSwipe(step);
   const open = (id: string) => navigate({ to: "/transactions", search: { category: id, from: range.from, to: range.to } });
@@ -85,11 +91,33 @@ export function StatisticsPage() {
         }
       />
       <Card className="flex flex-wrap items-center justify-between gap-2 p-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:flex-1">
           <Button variant="ghost" size="icon" aria-label={t("stats.previous")} onClick={() => step(-1)}>
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold sm:flex-none sm:px-2">{label}</span>
+          {span === "custom" ? (
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+              <DateInput
+                compact
+                aria-label={t("tx.filterFrom")}
+                value={range.from}
+                max={range.to}
+                onChange={(v) => v && update(orderedRange(v, range.to))}
+                className="min-w-0 flex-1 sm:w-40 sm:flex-none"
+              />
+              <span className="text-muted">–</span>
+              <DateInput
+                compact
+                aria-label={t("tx.filterTo")}
+                value={range.to}
+                min={range.from}
+                onChange={(v) => v && update(orderedRange(range.from, v))}
+                className="min-w-0 flex-1 sm:w-40 sm:flex-none"
+              />
+            </div>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold sm:flex-none sm:px-2">{label}</span>
+          )}
           <Button variant="ghost" size="icon" aria-label={t("stats.next")} onClick={() => step(1)}>
             <ChevronRight className="size-4" />
           </Button>
@@ -97,10 +125,12 @@ export function StatisticsPage() {
         <Segmented<Span>
           aria-label={t("stats.span")}
           value={span}
-          onChange={(v) => update({ span: v })}
+          onChange={setSpan}
+          className="w-full sm:w-auto"
           options={[
             { value: "month", label: t("stats.month") },
             { value: "year", label: t("stats.year") },
+            { value: "custom", label: t("stats.custom") },
           ]}
         />
       </Card>

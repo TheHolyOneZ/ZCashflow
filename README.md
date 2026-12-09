@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.12](#-whats-new-in-1812)
+- [What's new in 1.8.13](#-whats-new-in-1813)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,16 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.12
+## 🆕 What's new in 1.8.13
+
+- **Categories fold out in the transaction form** (#63) – the category field lists main categories first. Tap one to unfold its subcategories, or pick it on its own with the *no subcategory* entry. With more than a few categories there's a search field too.
+- **Statistics for any date range** (#64) – *Statistics* has a third period, *Custom*, with a start and end date. The arrows move the range by its own length.
+- **Carried over and end balance in the export** (#61) – optional, under *Settings → Data* and in the export dialog: an exported month starts with what was carried over and ends with the balance at its end, so it adds up in the spreadsheet. Importing the file skips both rows.
+- **What's already booked this month** (#62) – the Outlook's month plan shows *Already received this month* and *Already spent this month* above *Balance today*. Both are already part of the balance, which is why *Expected income* only counts what's still to come.
+
+No database or sync schema change – 1.8.12 and older 1.7/1.8 devices still sync.
+
+### 1.8.12
 
 - **简体中文** (#60) – ZCashflow now speaks Simplified Chinese. Pick *中文* under *Settings → General → Language* or during setup. Translated by Vannnesa, thank you.
 
@@ -230,7 +239,7 @@ See [changelog.md](changelog.md) for the full change list.
 <td width="50%" valign="top">
 
 ### 📊 Overview & forecast
-- **Statistics** per category for a month or a year – donut chart, ranked list, subcategories to fold out
+- **Statistics** per category for a month, a year or any date range – donut chart, ranked list, subcategories to fold out
 - Total balance with a **30-day balance forecast** chart – all accounts, a selection, or one curve per account
 - Hover a day on the forecast to see every entry behind the change, transfers and entries booked ahead included
 - **Safe to spend per day** until your next income – calculated from spendable accounts only
@@ -259,7 +268,7 @@ See [changelog.md](changelog.md) for the full change list.
 - Income, expenses and transfers between accounts, with an optional **time of day**
 - **Quick entry** understands `Kebab 8.50`, `+2500 salary yesterday`, `Fuel 60€ 03.10.`
 - Categories are **learned** from your history and recognized by keyword from the very first entry (`REWE`, `Aral`, `Netflix` …)
-- **Subcategories at any depth**, nested and put in your own order by drag & drop – or imported and exported as a JSON file
+- **Subcategories at any depth**, nested and put in your own order by drag & drop – or imported and exported as a JSON file. The category field folds them out and has a search
 - 35 colors in seven groups and the full icon set with search for categories, accounts and goals
 - **CSV import** from your bank's export or the ZCashflow template, with duplicate detection
 - Full-text search incl. receipt text, filters by account, date range and one or several categories – with the amount of each category right in the filter
@@ -625,7 +634,7 @@ If automatic discovery doesn't find the other device (e.g. guest networks with c
 
 - `zcashflow.db` – the SQLite database; `attachments/` – receipt photos.
 - **Password protection:** with a password set under *Settings → Security*, the database is stored encrypted as `zcashflow.vault` instead, and the files in `attachments/` and `thumbs/` are encrypted too. *Save backup* then writes an encrypted `.zcvault` file, which *Restore backup* opens with the password that was set when it was saved. Restoring keeps the password of the device it is restored on. Don't copy a `zcashflow.db` into the data folder of a protected device by hand – next to `zcashflow.vault` it is treated as a leftover and deleted when the app is unlocked; use *Restore backup* instead.
-- **Backup:** *Settings → Data → Save backup* writes a complete copy of the database (without receipt photos), and *Restore backup* puts one back – on any platform, including phones. **Export:** *Settings → Data → Export data* saves all data or a selection as CSV (several selections as one ZIP) – expenses with a minus or as positive amounts, categories in one column or split into main and subcategory. **Import:** *Import CSV* reads the ZCashflow template or a bank export and shows a preview first.
+- **Backup:** *Settings → Data → Save backup* writes a complete copy of the database (without receipt photos), and *Restore backup* puts one back – on any platform, including phones. **Export:** *Settings → Data → Export data* saves all data or a selection as CSV (several selections as one ZIP) – expenses with a minus or as positive amounts, categories in one column or split into main and subcategory, and optionally the carried-over and end balance as the first and last row. **Import:** *Import CSV* reads the ZCashflow template or a bank export and shows a preview first.
 - **Reset:** *Settings → Reset* resets the appearance or deletes everything (optionally saving a backup first).
 - Syncing devices is *not* a backup – deleting on one device deletes everywhere. Keep a backup.
 

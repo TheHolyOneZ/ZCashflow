@@ -120,6 +120,7 @@
     "span": "Period",
     "month": "Month",
     "year": "Year",
+    "custom": "Custom",
     "emptyExpenses": "No expenses in this period.",
     "emptyIncome": "No income in this period.",
     "direct": "Booked directly on the main category"
@@ -148,7 +149,10 @@
     "salary": "Salary",
     "other_income": "Other income",
     "uncategorized": "Uncategorized",
-    "choose": "Choose category"
+    "choose": "Choose category",
+    "search": "Search categories",
+    "noMatch": "No category with that name.",
+    "noSub": "no subcategory"
   },
   "dashboard": {
     "balance": "Total balance",
@@ -314,6 +318,8 @@
     "until": "until {{date}}",
     "variableHintRest": "pro rata for the remaining days",
     "balanceToday": "Balance today",
+    "bookedIncome": "Already received this month",
+    "bookedExpense": "Already spent this month",
     "restOfMonth": "Rest of {{month}}",
     "forecastNote": "Forecast includes everyday spending of about {{amount}} per day (avg. of the last 90 days).",
     "budgets": "Budgets",
@@ -1129,7 +1135,14 @@
     "categoryPath": "One column",
     "categorySplit": "Main + sub",
     "categoryPathHint": "e.g. Office > Tea",
-    "categorySplitHint": "adds main_category and subcategory columns for filters and pivot tables"
+    "categorySplitHint": "adds main_category and subcategory columns for filters and pivot tables",
+    "balanceRows": "Carried over and end balance",
+    "balanceRowsOff": "Leave out",
+    "balanceRowsOn": "As rows",
+    "balanceRowsOffHint": "only the transactions",
+    "balanceRowsOnHint": "first row: what was carried over into the period, last row: the balance at its end. Importing the file skips both",
+    "openingRow": "Carried over",
+    "closingRow": "Balance at the end"
   },
   "forecastView": {
     "allAccounts": "All accounts",

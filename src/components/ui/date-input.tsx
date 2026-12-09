@@ -25,6 +25,7 @@ export function DateInput({
   min,
   max,
   clearable,
+  compact,
   placeholder,
   className,
   "aria-label": ariaLabel,
@@ -35,6 +36,7 @@ export function DateInput({
   min?: string;
   max?: string;
   clearable?: boolean;
+  compact?: boolean;
   placeholder?: string;
   className?: string;
   "aria-label"?: string;
@@ -47,6 +49,7 @@ export function DateInput({
   const label = selected
     ? new Intl.DateTimeFormat(activeLocale(), { day: "numeric", month: "short", year: "numeric" }).format(selected)
     : (placeholder ?? t("date.pick"));
+  const short = compact && selected ? new Intl.DateTimeFormat(activeLocale(), { dateStyle: "short" }).format(selected) : null;
 
   return (
     <P.Root open={open} onOpenChange={setOpen}>
@@ -61,8 +64,15 @@ export function DateInput({
             clearable && selected && "pr-8",
           )}
         >
-          <CalendarDays className="size-4 shrink-0 text-muted" />
-          <span className={cn("tabular min-w-0 truncate", !selected && "text-muted/70")}>{label}</span>
+          <CalendarDays className={cn("size-4 shrink-0 text-muted", short && "hidden sm:block")} />
+          {short ? (
+            <>
+              <span className="tabular min-w-0 truncate sm:hidden">{short}</span>
+              <span className="tabular hidden min-w-0 truncate sm:inline">{label}</span>
+            </>
+          ) : (
+            <span className={cn("tabular min-w-0 truncate", !selected && "text-muted/70")}>{label}</span>
+          )}
         </P.Trigger>
         {clearable && selected && (
           <button

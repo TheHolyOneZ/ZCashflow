@@ -120,6 +120,7 @@
     "span": "周期",
     "month": "月",
     "year": "年",
+    "custom": "自定义",
     "emptyExpenses": "此周期内没有支出。",
     "emptyIncome": "此周期内没有收入。",
     "direct": "直接记在主分类上"
@@ -148,7 +149,10 @@
     "salary": "工资",
     "other_income": "其他收入",
     "uncategorized": "未分类",
-    "choose": "选择分类"
+    "choose": "选择分类",
+    "search": "搜索分类",
+    "noMatch": "没有该名称的分类。",
+    "noSub": "不选子分类"
   },
   "dashboard": {
     "balance": "总余额",
@@ -314,6 +318,8 @@
     "until": "直到 {{date}}",
     "variableHintRest": "按剩余天数折算",
     "balanceToday": "今日余额",
+    "bookedIncome": "本月已收入",
+    "bookedExpense": "本月已支出",
     "restOfMonth": "{{month}} 剩余",
     "forecastNote": "预测包含每天约 {{amount}} 的日常开销（近 90 天平均值）。",
     "budgets": "预算",
@@ -1129,7 +1135,14 @@
     "categoryPath": "单列",
     "categorySplit": "主分类 + 子分类",
     "categoryPathHint": "例如：办公 > 茶饮",
-    "categorySplitHint": "增加 main_category 和 subcategory 列，便于筛选和透视表"
+    "categorySplitHint": "增加 main_category 和 subcategory 列，便于筛选和透视表",
+    "balanceRows": "结转和期末余额",
+    "balanceRowsOff": "不包含",
+    "balanceRowsOn": "作为行",
+    "balanceRowsOffHint": "只有交易记录",
+    "balanceRowsOnHint": "第一行：结转到该期间的金额，最后一行：期末余额。导入该文件时会跳过这两行",
+    "openingRow": "结转",
+    "closingRow": "期末余额"
   },
   "forecastView": {
     "allAccounts": "所有账户",

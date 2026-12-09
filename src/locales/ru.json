@@ -124,6 +124,7 @@
     "span": "Период",
     "month": "Месяц",
     "year": "Год",
+    "custom": "Период",
     "emptyExpenses": "В этом периоде нет расходов.",
     "emptyIncome": "В этом периоде нет доходов.",
     "direct": "Записано напрямую в основную категорию"
@@ -152,7 +153,10 @@
     "salary": "Зарплата",
     "other_income": "Прочие доходы",
     "uncategorized": "Без категории",
-    "choose": "Выбрать категорию"
+    "choose": "Выбрать категорию",
+    "search": "Поиск категорий",
+    "noMatch": "Нет категории с таким названием.",
+    "noSub": "без подкатегории"
   },
   "dashboard": {
     "balance": "Общий баланс",
@@ -342,6 +346,8 @@
     "until": "до {{date}}",
     "variableHintRest": "пропорционально оставшимся дням",
     "balanceToday": "Баланс сегодня",
+    "bookedIncome": "Уже получено в этом месяце",
+    "bookedExpense": "Уже потрачено в этом месяце",
     "restOfMonth": "Остаток месяца: {{month}}",
     "forecastNote": "Прогноз учитывает повседневные расходы около {{amount}} в день (среднее за последние 90 дней).",
     "budgets": "Бюджеты",
@@ -1207,7 +1213,14 @@
     "categoryPath": "Один столбец",
     "categorySplit": "Основная + под",
     "categoryPathHint": "напр. Офис > Чай",
-    "categorySplitHint": "добавляет столбцы main_category и subcategory для фильтров и сводных таблиц"
+    "categorySplitHint": "добавляет столбцы main_category и subcategory для фильтров и сводных таблиц",
+    "balanceRows": "Перенесено и итоговый баланс",
+    "balanceRowsOff": "Не добавлять",
+    "balanceRowsOn": "Строками",
+    "balanceRowsOffHint": "только операции",
+    "balanceRowsOnHint": "первая строка: сумма, перенесённая в период, последняя строка: баланс на конец. При импорте файла обе пропускаются",
+    "openingRow": "Перенесено",
+    "closingRow": "Баланс на конец"
   },
   "forecastView": {
     "allAccounts": "Все счета",

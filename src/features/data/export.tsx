@@ -36,6 +36,7 @@ export function useExportFile() {
   const labels = useLabels();
   const expenses = usePrefs((s) => s.exportExpenses);
   const categoryColumns = usePrefs((s) => s.exportCategories);
+  const balanceRows = usePrefs((s) => s.exportBalances);
   return useCallback(
     async (opts: Pick<ExportOptions, "datasets"> & Partial<ExportOptions>, baseName: string, format?: CsvFormat) => {
       const zip = opts.datasets.length > 1;
@@ -47,9 +48,10 @@ export function useExportFile() {
         if (!path) return false;
         const files = await planning.exportData(path, {
           ...formatOptions(format ?? defaultCsvFormat(i18n.language)),
-          labels: labels(),
+          labels: { ...labels(), "dataTransfer.openingRow": t("dataTransfer.openingRow"), "dataTransfer.closingRow": t("dataTransfer.closingRow") },
           expenseMinus: expenses === "minus",
           splitCategories: categoryColumns === "split",
+          balanceRows,
           ...opts,
         });
         toast(zip ? t("dataTransfer.exportedZip", { count: files }) : t("dataTransfer.exported"));
@@ -59,7 +61,7 @@ export function useExportFile() {
         return false;
       }
     },
-    [t, i18n.language, toast, errorMessage, labels, expenses, categoryColumns],
+    [t, i18n.language, toast, errorMessage, labels, expenses, categoryColumns, balanceRows],
   );
 }
 
@@ -67,6 +69,7 @@ export function ExportColumnFields({ Wrap }: { Wrap: ComponentType<{ label: stri
   const { t } = useTranslation();
   const expenses = usePrefs((s) => s.exportExpenses);
   const categories = usePrefs((s) => s.exportCategories);
+  const balances = usePrefs((s) => s.exportBalances);
   const set = usePrefs((s) => s.set);
   return (
     <>
@@ -91,6 +94,18 @@ export function ExportColumnFields({ Wrap }: { Wrap: ComponentType<{ label: stri
           options={[
             { value: "path", label: t("dataTransfer.categoryPath") },
             { value: "split", label: t("dataTransfer.categorySplit") },
+          ]}
+        />
+      </Wrap>
+      <Wrap label={t("dataTransfer.balanceRows")} hint={t(balances ? "dataTransfer.balanceRowsOnHint" : "dataTransfer.balanceRowsOffHint")}>
+        <Segmented<"off" | "on">
+          aria-label={t("dataTransfer.balanceRows")}
+          value={balances ? "on" : "off"}
+          onChange={(v) => set("exportBalances", v === "on")}
+          className="w-full"
+          options={[
+            { value: "off", label: t("dataTransfer.balanceRowsOff") },
+            { value: "on", label: t("dataTransfer.balanceRowsOn") },
           ]}
         />
       </Wrap>
