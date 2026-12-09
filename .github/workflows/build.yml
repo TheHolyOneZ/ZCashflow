@@ -22,11 +22,11 @@ on:
         default: false
       ios_runner:
         type: choice
-        default: macos-15
+        default: macos-15-intel
         options:
+          - macos-15-intel
           - macos-15
           - macos-26
-          - macos-15-intel
           - macos-latest
 
 jobs:
@@ -156,7 +156,7 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.ios }}
     uses: ./.github/workflows/ios.yml
     with:
-      runner: ${{ inputs.ios_runner || 'macos-15' }}
+      runner: ${{ inputs.ios_runner || 'macos-15-intel' }}
 
   release:
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
