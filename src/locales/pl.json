@@ -124,6 +124,7 @@
     "span": "Okres",
     "month": "Miesiąc",
     "year": "Rok",
+    "custom": "Własny",
     "emptyExpenses": "Brak wydatków w tym okresie.",
     "emptyIncome": "Brak przychodów w tym okresie.",
     "direct": "Zaksięgowane bezpośrednio w kategorii głównej"
@@ -152,7 +153,10 @@
     "salary": "Pensja",
     "other_income": "Inne przychody",
     "uncategorized": "Bez kategorii",
-    "choose": "Wybierz kategorię"
+    "choose": "Wybierz kategorię",
+    "search": "Szukaj kategorii",
+    "noMatch": "Brak kategorii o tej nazwie.",
+    "noSub": "bez podkategorii"
   },
   "dashboard": {
     "balance": "Saldo łączne",
@@ -342,6 +346,8 @@
     "until": "do {{date}}",
     "variableHintRest": "proporcjonalnie do pozostałych dni",
     "balanceToday": "Saldo dziś",
+    "bookedIncome": "Już otrzymane w tym miesiącu",
+    "bookedExpense": "Już wydane w tym miesiącu",
     "restOfMonth": "Reszta miesiąca: {{month}}",
     "forecastNote": "Prognoza uwzględnia wydatki codzienne ok. {{amount}} dziennie (średnia z ostatnich 90 dni).",
     "budgets": "Budżety",
@@ -1207,7 +1213,14 @@
     "categoryPath": "Jedna kolumna",
     "categorySplit": "Główna + pod",
     "categoryPathHint": "np. Biuro > Herbata",
-    "categorySplitHint": "dodaje kolumny main_category i subcategory do filtrów i tabel przestawnych"
+    "categorySplitHint": "dodaje kolumny main_category i subcategory do filtrów i tabel przestawnych",
+    "balanceRows": "Przeniesione saldo i saldo końcowe",
+    "balanceRowsOff": "Pomiń",
+    "balanceRowsOn": "Jako wiersze",
+    "balanceRowsOffHint": "tylko transakcje",
+    "balanceRowsOnHint": "pierwszy wiersz: saldo przeniesione na okres, ostatni wiersz: saldo na końcu. Import pliku pomija oba",
+    "openingRow": "Przeniesione saldo",
+    "closingRow": "Saldo na końcu"
   },
   "forecastView": {
     "allAccounts": "Wszystkie konta",

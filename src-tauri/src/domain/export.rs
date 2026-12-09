@@ -27,6 +27,8 @@ pub struct ExportOptions {
     pub expense_minus: bool,
     #[serde(default)]
     pub split_categories: bool,
+    #[serde(default)]
+    pub balance_rows: bool,
 }
 
 fn default_delimiter() -> String {
@@ -97,6 +99,8 @@ pub fn minor_digits(currency: &str) -> u32 {
     }
 }
 
+pub const BALANCE_KINDS: &[&str] = &["opening_balance", "closing_balance"];
+
 pub const TRANSACTION_HEADER: &[&str] =
     &["date", "time", "type", "amount", "currency", "account", "to_account", "category", "counterparty", "title", "note", "tags", "reference", "to_amount"];
 
@@ -118,6 +122,10 @@ impl Names {
             accounts.insert(id, shown);
         }
         Ok(Self { labels, categories, accounts })
+    }
+
+    fn label(&self, key: &str, fallback: &str) -> String {
+        self.labels.get(key).filter(|l| !l.trim().is_empty()).cloned().unwrap_or_else(|| fallback.to_owned())
     }
 
     pub fn account(&self, id: &str) -> String {
@@ -162,6 +170,51 @@ fn transaction_header(opts: &ExportOptions) -> Vec<&'static str> {
         header.splice(at..at, ["main_category", "subcategory"]);
     }
     header
+}
+
+fn with_balances(conn: &Connection, f: &Format, names: &Names, filter: &TransactionFilter, opts: &ExportOptions, today: NaiveDate, rows: Vec<Vec<String>>) -> AppResult<Vec<Vec<String>>> {
+    let totals = transactions::totals(conn, &TransactionFilter { limit: None, offset: None, ..filter.clone() }, today)?;
+    let account = filter.account_id.as_deref().map(|id| names.account(id)).unwrap_or_default();
+    let end = filter.to.clone().unwrap_or_else(|| today.to_string());
+    let balance_row = |kind: &str, date: &str, minor: i64, currency: &str, title: String| {
+        let mut row = vec![
+            date.to_owned(),
+            String::new(),
+            kind.to_owned(),
+            f.money(minor, currency),
+            currency.to_owned(),
+            account.clone(),
+            String::new(),
+            String::new(),
+            String::new(),
+            title,
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        ];
+        if opts.split_categories {
+            row.splice(8..8, [String::new(), String::new()]);
+        }
+        row
+    };
+    let mut currencies = totals.currencies;
+    currencies.sort_by(|a, b| a.currency.cmp(&b.currency));
+    let mut out = Vec::with_capacity(rows.len() + 2 * currencies.len());
+    if let Some(from) = filter.from.as_deref() {
+        for c in &currencies {
+            if let Some(minor) = c.opening_minor {
+                out.push(balance_row(BALANCE_KINDS[0], from, minor, &c.currency, names.label("dataTransfer.openingRow", "Carried over")));
+            }
+        }
+    }
+    out.extend(rows);
+    for c in &currencies {
+        if let Some(minor) = c.closing_minor {
+            out.push(balance_row(BALANCE_KINDS[1], &end, minor, &c.currency, names.label("dataTransfer.closingRow", "Balance at the end")));
+        }
+    }
+    Ok(out)
 }
 
 fn transactions_rows(conn: &Connection, f: &Format, names: &Names, filter: &TransactionFilter, opts: &ExportOptions) -> AppResult<Vec<Vec<String>>> {
@@ -215,7 +268,11 @@ fn dataset(conn: &Connection, name: &str, f: &Format, names: &Names, opts: &Expo
     let filter = opts.filter.clone().unwrap_or_default();
     let yes_no = |b: bool| if b { "yes".to_owned() } else { "no".to_owned() };
     Ok(match name {
-        "transactions" => f.table(&transaction_header(opts), transactions_rows(conn, f, names, &filter, opts)?),
+        "transactions" => {
+            let rows = transactions_rows(conn, f, names, &filter, opts)?;
+            let rows = if opts.balance_rows { with_balances(conn, f, names, &filter, opts, today, rows)? } else { rows };
+            f.table(&transaction_header(opts), rows)
+        }
         "accounts" => f.table(
             &["name", "type", "currency", "balance", "opening_balance", "corrected_on", "archived", "color"],
             accounts::list_as_of(conn, today)?
@@ -489,6 +546,7 @@ mod tests {
             filter: None,
             expense_minus: true,
             split_categories: false,
+            balance_rows: false,
         };
         let out = export(&db.conn(), &opts, NaiveDate::from_ymd_opt(2026, 10, 8).unwrap()).unwrap();
         assert_eq!(out.files, DATASETS.len());
@@ -519,5 +577,58 @@ mod tests {
         assert_eq!(format!("{} > {}", nested[8], nested[9]), nested[7]);
         let top = rows.iter().find(|r| !r[7].is_empty() && !r[7].contains(" > ")).expect("a main category row");
         assert_eq!((top[8], top[9]), (top[7], ""));
+        assert!(rows.iter().all(|r| !BALANCE_KINDS.contains(&r[2])), "no balance rows unless asked for");
+    }
+
+    #[test]
+    fn balance_rows_match_the_totals_of_the_period() {
+        let db = Db::open_in_memory().unwrap();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+        crate::domain::demo::load(&db, today).unwrap();
+        let mut labels = HashMap::new();
+        labels.insert("dataTransfer.openingRow".to_owned(), "Übertrag".to_owned());
+        let filter = TransactionFilter { from: Some("2026-11-01".into()), to: Some("2026-11-30".into()), ..Default::default() };
+        let opts = ExportOptions {
+            datasets: vec!["transactions".into()],
+            delimiter: ";".into(),
+            decimal_comma: false,
+            labels,
+            filter: Some(filter.clone()),
+            expense_minus: true,
+            split_categories: true,
+            balance_rows: true,
+        };
+        let text = String::from_utf8(export(&db.conn(), &opts, today).unwrap().bytes).unwrap();
+        let rows: Vec<Vec<&str>> = text.lines().skip(1).map(|l| l.split(';').collect()).collect();
+        let header_len = transaction_header(&opts).len();
+        assert!(rows.iter().all(|r| r.len() == header_len));
+        let first = rows.first().unwrap();
+        let last = rows.last().unwrap();
+        assert_eq!((first[0], first[2], first[11]), ("2026-11-01", "opening_balance", "Übertrag"));
+        assert_eq!((last[0], last[2], last[11]), ("2026-11-30", "closing_balance", "Balance at the end"));
+
+        let totals = transactions::totals(&db.conn(), &filter, today).unwrap();
+        let eur = totals.currencies.iter().find(|c| c.currency == "EUR").unwrap();
+        let f = Format::new(";", false);
+        assert_eq!(first[3], f.money(eur.opening_minor.unwrap(), "EUR"));
+        assert_eq!(last[3], f.money(eur.closing_minor.unwrap(), "EUR"));
+        let cents = |s: &str| (s.parse::<f64>().unwrap() * 100.0).round() as i64;
+        let moved: i64 = rows.iter().filter(|r| r[4] == "EUR" && (r[2] == "income" || r[2] == "expense")).map(|r| cents(r[3])).sum();
+        assert_eq!(eur.opening_minor.unwrap() + moved, eur.closing_minor.unwrap(), "carried over plus the month gives the end balance");
+
+        let fresh = Db::open_in_memory().unwrap();
+        let p = crate::domain::import::preview(&fresh.conn(), &text, &Default::default()).unwrap();
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert_eq!(p.total_rows, rows.len() - 2, "the import skips both balance rows");
+        assert_eq!(p.valid_rows, rows.len() - 2);
+
+        let no_start = ExportOptions { filter: None, ..opts.clone() };
+        let text = String::from_utf8(export(&db.conn(), &no_start, today).unwrap().bytes).unwrap();
+        assert!(!text.contains("opening_balance"), "nothing is carried over into all time");
+        assert_eq!(text.lines().filter(|l| l.contains(";closing_balance;")).count(), 1);
+
+        let searched = ExportOptions { filter: Some(TransactionFilter { query: Some("REWE".into()), ..filter }), ..opts };
+        let text = String::from_utf8(export(&db.conn(), &searched, today).unwrap().bytes).unwrap();
+        assert!(!text.contains("_balance;"), "a search has no balance, like on the Transactions page");
     }
 }

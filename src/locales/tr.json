@@ -120,6 +120,7 @@
     "span": "Dönem",
     "month": "Ay",
     "year": "Yıl",
+    "custom": "Özel",
     "emptyExpenses": "Bu dönemde gider yok.",
     "emptyIncome": "Bu dönemde gelir yok.",
     "direct": "Doğrudan ana kategoriye kaydedilen"
@@ -148,7 +149,10 @@
     "salary": "Maaş",
     "other_income": "Diğer gelirler",
     "uncategorized": "Kategorisiz",
-    "choose": "Kategori seç"
+    "choose": "Kategori seç",
+    "search": "Kategori ara",
+    "noMatch": "Bu adla kategori yok.",
+    "noSub": "alt kategori olmadan"
   },
   "dashboard": {
     "balance": "Toplam bakiye",
@@ -314,6 +318,8 @@
     "until": "{{date}} tarihine kadar",
     "variableHintRest": "kalan günlere oranla",
     "balanceToday": "Bugünkü bakiye",
+    "bookedIncome": "Bu ay gelen",
+    "bookedExpense": "Bu ay harcanan",
     "restOfMonth": "{{month}} kalanı",
     "forecastNote": "Öngörü, günde yaklaşık {{amount}} günlük harcama içerir (son 90 günün ortalaması).",
     "budgets": "Bütçeler",
@@ -1129,7 +1135,14 @@
     "categoryPath": "Tek sütun",
     "categorySplit": "Ana + alt",
     "categoryPathHint": "örn. Ofis > Çay",
-    "categorySplitHint": "filtreler ve pivot tablolar için main_category ve subcategory sütunlarını ekler"
+    "categorySplitHint": "filtreler ve pivot tablolar için main_category ve subcategory sütunlarını ekler",
+    "balanceRows": "Devreden ve dönem sonu bakiyesi",
+    "balanceRowsOff": "Ekleme",
+    "balanceRowsOn": "Satır olarak",
+    "balanceRowsOffHint": "yalnızca işlemler",
+    "balanceRowsOnHint": "ilk satır: döneme devreden tutar, son satır: dönem sonundaki bakiye. Dosya içe aktarılırken ikisi de atlanır",
+    "openingRow": "Devreden",
+    "closingRow": "Dönem sonu bakiyesi"
   },
   "forecastView": {
     "allAccounts": "Tüm hesaplar",

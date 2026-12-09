@@ -2,10 +2,10 @@ import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/field";
 import type { SelectItem } from "@/components/ui/select";
 import { Money } from "@/components/ui/extra";
-import { CategoryIcon, IconTile, accountIcon } from "@/components/category-icon";
+import { IconTile, accountIcon } from "@/components/category-icon";
+import { CategoryPicker } from "@/components/category-picker";
 import { Autocomplete, Stepper } from "@/components/ui/inputs";
 import type { Freq, TxKind } from "@/lib/api";
-import { categoryTree } from "@/lib/categories";
 import { displayName } from "@/lib/i18n";
 import { useAccounts, useCategories, useCounterparties, useRecentTitles } from "@/lib/queries";
 
@@ -62,20 +62,17 @@ export function CategorySelect({
   const categories = (useCategories().data ?? []).filter(
     (c) => !kind || c.kind === "both" || c.kind === kind || c.id === value,
   );
-  const item = (c: (typeof categories)[number], depth: number): SelectItem => ({
-    value: c.id,
-    label: displayName(c),
-    text: displayName(c),
-    depth,
-    icon: <CategoryIcon category={c} className="size-6 rounded-md [&_svg]:size-3.5" />,
-  });
-  const items: SelectItem[] = [
-    ...(allowNone
-      ? [{ value: "", label: noneLabel ?? t("category.uncategorized"), icon: <CategoryIcon className="size-6 rounded-md [&_svg]:size-3.5" /> }]
-      : []),
-    ...categoryTree(categories).map((n) => item(n.category, n.depth)),
-  ];
-  return <Select id={id} value={value} onValueChange={onChange} onPicked={onPicked} items={items} placeholder={t("category.choose")} />;
+  return (
+    <CategoryPicker
+      id={id}
+      value={value}
+      onChange={onChange}
+      onPicked={onPicked}
+      categories={categories}
+      none={allowNone ? (noneLabel ?? t("category.uncategorized")) : undefined}
+      placeholder={t("category.choose")}
+    />
+  );
 }
 
 export function CounterpartyInput({

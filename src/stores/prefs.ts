@@ -66,6 +66,7 @@ export interface Prefs {
   txPeriod: TxPeriod;
   exportExpenses: ExportExpenses;
   exportCategories: ExportCategories;
+  exportBalances: boolean;
   txEnter: TxEnter;
   txCreateMore: boolean;
   txSkipCounterparty: boolean;
@@ -99,6 +100,7 @@ export const DEFAULT_PREFS: Prefs = {
   txPeriod: "all",
   exportExpenses: "minus",
   exportCategories: "path",
+  exportBalances: false,
   txEnter: "save",
   txCreateMore: false,
   txSkipCounterparty: false,

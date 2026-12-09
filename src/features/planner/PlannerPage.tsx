@@ -167,6 +167,7 @@ function MonthBudget({ preview: p, filtered }: { preview: MonthPreview; filtered
       : []),
   ];
   const free = p.freeMinor;
+  const booked = { income: p.bookedIncomeMinor ?? 0, expense: p.bookedExpenseMinor ?? 0 };
   const days = getDaysInMonth(parseISO(p.from));
   const remainingDays = p.from <= isoDate() ? days - Number(isoDate().slice(8)) + 1 : days;
 
@@ -205,9 +206,23 @@ function MonthBudget({ preview: p, filtered }: { preview: MonthPreview; filtered
               })
             : t("planner.freeNegative")}
         </span>
-        <div className="mt-3 flex justify-between border-t border-border pt-3 text-[12px]">
-          <span className="text-muted">{p.isCurrent ? t("planner.balanceToday") : t("planner.balanceStart")}</span>
-          <Money minor={p.startBalanceMinor} currency={p.currency} tone="auto" />
+        <div className="mt-3 flex flex-col gap-1 border-t border-border pt-3 text-[12px]">
+          {p.isCurrent && (booked.income > 0 || booked.expense > 0) && (
+            <>
+              <div className="flex justify-between gap-3">
+                <span className="text-muted">{t("planner.bookedIncome")}</span>
+                <Money flow minor={booked.income} currency={p.currency} signed />
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-muted">{t("planner.bookedExpense")}</span>
+                <Money flow minor={-booked.expense} currency={p.currency} signed />
+              </div>
+            </>
+          )}
+          <div className="flex justify-between gap-3">
+            <span className="text-muted">{p.isCurrent ? t("planner.balanceToday") : t("planner.balanceStart")}</span>
+            <Money minor={p.startBalanceMinor} currency={p.currency} tone="auto" />
+          </div>
         </div>
         <div className="flex justify-between text-[12px]">
           <span className="text-muted">{t("planner.balanceEnd")}</span>

@@ -83,6 +83,18 @@ fn booked_ahead(conn: &Connection, currency: &str, today: NaiveDate, to: NaiveDa
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+fn booked_between(conn: &Connection, currency: &str, from: NaiveDate, to: NaiveDate) -> AppResult<Vec<(String, String, i64)>> {
+    let mut stmt = conn.prepare(
+        "SELECT t.account_id, t.kind, coalesce(sum(t.amount_minor), 0)
+         FROM transactions t JOIN accounts a ON a.id = t.account_id
+         WHERE t.deleted = 0 AND a.deleted = 0 AND a.archived = 0 AND a.currency = ?1
+           AND t.kind IN ('income', 'expense') AND t.occurred_on >= ?2 AND t.occurred_on <= ?3
+         GROUP BY t.account_id, t.kind",
+    )?;
+    let rows = stmt.query_map(params![currency, from.to_string(), to.to_string()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 struct Spending {
     total: i64,
     by_account: HashMap<String, i64>,
@@ -355,6 +367,8 @@ pub struct MonthPreview {
     pub items: Vec<Occurrence>,
 
     pub is_current: bool,
+    pub booked_income_minor: i64,
+    pub booked_expense_minor: i64,
 }
 
 pub fn month_preview(conn: &Connection, currency: &str, today: NaiveDate, month_start: NaiveDate, accounts: Option<&[String]>) -> AppResult<MonthPreview> {
@@ -434,6 +448,16 @@ pub fn month_preview(conn: &Connection, currency: &str, today: NaiveDate, month_
         }
     };
 
+    let is_current = from == today;
+    let (booked_income, booked_expense) = if is_current {
+        booked_between(conn, currency, month_start, today)?
+            .iter()
+            .filter(|(account, _, _)| picked(account))
+            .fold((0, 0), |(income, expense), (_, kind, amount)| if kind == "income" { (income + amount, expense) } else { (income, expense + amount) })
+    } else {
+        (0, 0)
+    };
+
     Ok(MonthPreview {
         month: month_start.format("%Y-%m").to_string(),
         from: month_start.to_string(),
@@ -450,7 +474,9 @@ pub fn month_preview(conn: &Connection, currency: &str, today: NaiveDate, month_
         start_balance_minor: start_balance,
         end_balance_minor: end_balance,
         items,
-        is_current: from == today,
+        is_current,
+        booked_income_minor: booked_income,
+        booked_expense_minor: booked_expense,
     })
 }
 
@@ -850,5 +876,60 @@ mod tests {
 
         let everything = [cash.clone(), savings.id.clone()];
         assert_eq!(month_preview(&db.conn(), "EUR", today, d("2026-10-01"), Some(&everything)).unwrap().start_balance_minor, 150_000);
+    }
+
+    #[test]
+    fn current_month_shows_what_was_already_booked() {
+        let db = Db::open_in_memory().unwrap();
+        let today = d("2026-12-09");
+        let giro = accounts::list(&db.conn()).unwrap()[0].id.clone();
+        let other = accounts::upsert(
+            &db,
+            accounts::AccountInput { id: None, name: "Bargeld".into(), kind: "cash".into(), currency: "EUR".into(), opening_minor: 0, color: None, archived: false, icon: None, credit_limit_minor: None },
+        )
+        .unwrap()
+        .id;
+        let book = |kind: &str, account: &str, cents: i64, on: &str, to: Option<String>| {
+            crate::domain::transactions::create(
+                &db,
+                crate::domain::transactions::TransactionInput {
+                    kind: kind.into(),
+                    amount_minor: cents,
+                    currency: None,
+                    occurred_on: on.into(),
+                    occurred_time: None,
+                    account_id: account.into(),
+                    to_account_id: to,
+                    to_amount_minor: None,
+                    category_id: None,
+                    counterparty: None,
+                    title: "x".into(),
+                    note: None,
+                    tags: vec![],
+                    debt_id: None,
+                    goal_id: None,
+                },
+            )
+            .unwrap();
+        };
+        book("income", &giro, 250_000, "2026-12-01", None);
+        book("expense", &giro, 4_000, "2026-12-09", None);
+        book("expense", &other, 1_500, "2026-12-05", None);
+        book("expense", &giro, 9_900, "2026-11-30", None);
+        book("expense", &giro, 7_000, "2026-12-10", None);
+        book("transfer", &giro, 10_000, "2026-12-03", Some(other.clone()));
+
+        let p = month_preview(&db.conn(), "EUR", today, d("2026-12-01"), None).unwrap();
+        assert!(p.is_current);
+        assert_eq!(p.booked_income_minor, 250_000);
+        assert_eq!(p.booked_expense_minor, 5_500);
+
+        let only = [other.clone()];
+        let p = month_preview(&db.conn(), "EUR", today, d("2026-12-01"), Some(&only)).unwrap();
+        assert_eq!((p.booked_income_minor, p.booked_expense_minor), (0, 1_500));
+
+        let next = month_preview(&db.conn(), "EUR", today, d("2027-01-01"), None).unwrap();
+        assert!(!next.is_current);
+        assert_eq!((next.booked_income_minor, next.booked_expense_minor), (0, 0));
     }
 }

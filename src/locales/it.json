@@ -122,6 +122,7 @@
     "span": "Periodo",
     "month": "Mese",
     "year": "Anno",
+    "custom": "Personalizzato",
     "emptyExpenses": "Nessuna spesa in questo periodo.",
     "emptyIncome": "Nessuna entrata in questo periodo.",
     "direct": "Registrato direttamente sulla categoria principale"
@@ -150,7 +151,10 @@
     "salary": "Stipendio",
     "other_income": "Altre entrate",
     "uncategorized": "Senza categoria",
-    "choose": "Scegli categoria"
+    "choose": "Scegli categoria",
+    "search": "Cerca categorie",
+    "noMatch": "Nessuna categoria con questo nome.",
+    "noSub": "senza sottocategoria"
   },
   "dashboard": {
     "balance": "Saldo totale",
@@ -325,6 +329,8 @@
     "until": "fino al {{date}}",
     "variableHintRest": "in proporzione ai giorni rimanenti",
     "balanceToday": "Saldo oggi",
+    "bookedIncome": "Già ricevuto questo mese",
+    "bookedExpense": "Già speso questo mese",
     "restOfMonth": "Resto di {{month}}",
     "forecastNote": "La previsione include spese quotidiane di circa {{amount}} al giorno (media degli ultimi 90 giorni).",
     "allPayments_many": "{{count}} pagamenti previsti",
@@ -1168,7 +1174,14 @@
     "categoryPath": "Una colonna",
     "categorySplit": "Principale + sotto",
     "categoryPathHint": "es. Ufficio > Tè",
-    "categorySplitHint": "aggiunge le colonne main_category e subcategory per filtri e tabelle pivot"
+    "categorySplitHint": "aggiunge le colonne main_category e subcategory per filtri e tabelle pivot",
+    "balanceRows": "Riporto e saldo finale",
+    "balanceRowsOff": "Escludi",
+    "balanceRowsOn": "Come righe",
+    "balanceRowsOffHint": "solo i movimenti",
+    "balanceRowsOnHint": "prima riga: il riporto nel periodo, ultima riga: il saldo alla fine. Importando il file vengono saltate entrambe",
+    "openingRow": "Riporto",
+    "closingRow": "Saldo alla fine"
   },
   "forecastView": {
     "allAccounts": "Tutti i conti",

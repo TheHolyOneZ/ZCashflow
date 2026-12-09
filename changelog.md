@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.13
+
+### Added
+
+- *Custom* period on the *Statistics* page (#64). Next to *Month* and *Year* you can pick any start and end date. The arrows move the range by its own length, so 1–15 December goes to 16–30 November, and whole months stay whole months. Tapping a category opens its transactions for the same range.
+- *Settings → Data → Carried over and end balance* (#61), also in the export dialog. With *As rows*, an exported list of transactions starts with a *Carried over* row and ends with a *Balance at the end* row for each currency. The amounts are the ones the Transactions page shows for the same period and account, so carried over plus the income and expenses gives the end balance and a month adds up in the spreadsheet without typing anything in. Like on the Transactions page, there are no balance rows when the export is narrowed by a search, a type or a category. Off by default, and importing such a file skips both rows.
+- The month plan on the *Outlook* page shows *Already received this month* and *Already spent this month* above *Balance today* (#62). Both are already part of the balance, which is why *Expected income* and the fixed costs only count what's still to come.
+
+### Changed
+
+- The category field in the transaction form folds out like the category filter (#63). A main category with subcategories opens with a tap, and its first entry, marked *no subcategory*, books on the main category itself. When you edit a transaction, its category is already unfolded and ticked. With nine or more categories there's a search field that finds subcategories by name and shows their main category below. On the computer the arrow keys move through the list, → and ← open and close a main category, and Enter picks. The same field is used for recurring payments, one-time plans, receipts, budgets, deposits, booked goals and when changing several entries at once.
+
+### Notes
+
+- No database or sync schema change. 1.8.12 and older 1.7/1.8 devices still sync.
+
 ## 1.8.12
 
 ### Added

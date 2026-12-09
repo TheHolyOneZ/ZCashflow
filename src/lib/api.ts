@@ -554,6 +554,8 @@ export interface MonthPreview {
   endBalanceMinor: number;
   items: Occurrence[];
   isCurrent: boolean;
+  bookedIncomeMinor?: number;
+  bookedExpenseMinor?: number;
 }
 
 export interface MonthTotals {
@@ -678,6 +680,7 @@ export interface ExportOptions {
   filter?: TransactionFilter;
   expenseMinus?: boolean;
   splitCategories?: boolean;
+  balanceRows?: boolean;
 }
 
 export interface ImportOptions {

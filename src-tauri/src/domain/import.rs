@@ -464,9 +464,14 @@ fn plan(conn: &Connection, text: &str, opts: &ImportOptions) -> AppResult<Parsed
     let (mut existing, refs) = existing_keys(conn)?;
     let mut planned = Vec::new();
     let mut errors = Vec::new();
+    let mut balances = 0;
 
     for (line, row) in body {
         let line = *line;
+        if map.contains_key(&Col::Kind) && crate::domain::export::BALANCE_KINDS.contains(&cell(row, &map, Col::Kind).trim().to_lowercase().as_str()) {
+            balances += 1;
+            continue;
+        }
         let fail = |errors: &mut Vec<RowError>, code: &str, value: &str| {
             errors.push(RowError { line, code: code.to_owned(), value: value.chars().take(60).collect() })
         };
@@ -596,7 +601,7 @@ fn plan(conn: &Connection, text: &str, opts: &ImportOptions) -> AppResult<Parsed
             duplicate,
         });
     }
-    Ok(Parsed { columns: header.clone(), total: body.len(), rows: planned, errors })
+    Ok(Parsed { columns: header.clone(), total: body.len() - balances, rows: planned, errors })
 }
 
 fn unique(items: impl Iterator<Item = String>) -> Vec<String> {
@@ -903,6 +908,7 @@ mod tests {
             filter: None,
             expense_minus: false,
             split_categories: true,
+            balance_rows: false,
         };
         let bytes = crate::domain::export::export(&db.conn(), &opts, today).unwrap().bytes;
         let text = String::from_utf8(bytes).unwrap();
