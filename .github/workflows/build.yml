@@ -71,10 +71,14 @@ jobs:
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
         if: ${{ matrix.enabled }}
+      - name: Xcode version
+        if: ${{ matrix.enabled && matrix.name == 'macos' }}
+        run: echo "XCODE_VERSION=$(xcodebuild -version | head -1 | tr -cd '[:alnum:].')" >> "$GITHUB_ENV"
       - uses: swatinem/rust-cache@v2
         if: ${{ matrix.enabled }}
         with:
           workspaces: src-tauri
+          key: ${{ env.XCODE_VERSION }}
 
       - run: pnpm install --frozen-lockfile
         if: ${{ matrix.enabled }}

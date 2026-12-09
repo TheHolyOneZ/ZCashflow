@@ -35,9 +35,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          echo "XCODE_VERSION=$(xcodebuild -version | head -1 | tr -cd '[:alnum:].')" >> "$GITHUB_ENV"
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ env.XCODE_VERSION }}
 
       - run: pnpm install --frozen-lockfile
       - name: Init iOS project without code signing
