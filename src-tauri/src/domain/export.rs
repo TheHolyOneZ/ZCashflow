@@ -101,6 +101,8 @@ pub fn minor_digits(currency: &str) -> u32 {
 
 pub const BALANCE_KINDS: &[&str] = &["opening_balance", "closing_balance"];
 
+pub const SPLIT_CATEGORY_HEADER: &[&str] = &["main_category", "subcategory"];
+
 pub const TRANSACTION_HEADER: &[&str] =
     &["date", "time", "type", "amount", "currency", "account", "to_account", "category", "counterparty", "title", "note", "tags", "reference", "to_amount"];
 
@@ -166,8 +168,9 @@ impl Names {
 fn transaction_header(opts: &ExportOptions) -> Vec<&'static str> {
     let mut header = TRANSACTION_HEADER.to_vec();
     if opts.split_categories {
-        let at = header.iter().position(|h| *h == "category").map_or(header.len(), |i| i + 1);
-        header.splice(at..at, ["main_category", "subcategory"]);
+        if let Some(at) = header.iter().position(|h| *h == "category") {
+            header.splice(at..=at, SPLIT_CATEGORY_HEADER.iter().copied());
+        }
     }
     header
 }
@@ -194,7 +197,7 @@ fn with_balances(conn: &Connection, f: &Format, names: &Names, filter: &Transact
             String::new(),
         ];
         if opts.split_categories {
-            row.splice(8..8, [String::new(), String::new()]);
+            row.splice(7..=7, [String::new(), String::new()]);
         }
         row
     };
@@ -257,7 +260,7 @@ fn transactions_rows(conn: &Connection, f: &Format, names: &Names, filter: &Tran
             ];
             if opts.split_categories {
                 let (main, sub) = names.category_levels(t.category_id.as_ref());
-                row.splice(8..8, [main, sub]);
+                row.splice(7..=7, [main, sub]);
             }
             row
         })
@@ -569,14 +572,28 @@ mod tests {
         let text = String::from_utf8(plain.bytes).unwrap();
         let mut lines = text.lines();
         let header: Vec<&str> = lines.next().unwrap().trim_start_matches('\u{feff}').split(';').collect();
-        assert_eq!(&header[7..10], ["category", "main_category", "subcategory"]);
+        assert_eq!(&header[6..10], ["to_account", "main_category", "subcategory", "counterparty"]);
+        assert!(!header.contains(&"category"), "main + sub replaces the category column");
+        assert_eq!(header.len(), TRANSACTION_HEADER.len() + 1);
         let rows: Vec<Vec<&str>> = lines.map(|l| l.split(';').collect()).collect();
         assert!(rows.iter().all(|r| r.len() == header.len()));
         assert!(rows.iter().filter(|r| r[2] == "expense").all(|r| !r[3].starts_with('-')), "expenses as positive amounts");
-        let nested = rows.iter().find(|r| r[7].contains(" > ")).expect("a subcategory row");
-        assert_eq!(format!("{} > {}", nested[8], nested[9]), nested[7]);
-        let top = rows.iter().find(|r| !r[7].is_empty() && !r[7].contains(" > ")).expect("a main category row");
-        assert_eq!((top[8], top[9]), (top[7], ""));
+
+        let one_column = export(
+            &db.conn(),
+            &ExportOptions { datasets: vec!["transactions".into()], expense_minus: false, ..opts.clone() },
+            NaiveDate::from_ymd_opt(2026, 10, 8).unwrap(),
+        )
+        .unwrap();
+        let one_column = String::from_utf8(one_column.bytes).unwrap();
+        let paths: Vec<&str> = one_column.lines().skip(1).map(|l| l.split(';').nth(7).unwrap()).collect();
+        assert_eq!(paths.len(), rows.len());
+        for (r, path) in rows.iter().zip(&paths) {
+            let joined = if r[8].is_empty() { r[7].to_owned() } else { format!("{} > {}", r[7], r[8]) };
+            assert_eq!(&joined, path);
+        }
+        assert!(rows.iter().any(|r| !r[8].is_empty()), "a subcategory row");
+        assert!(rows.iter().any(|r| !r[7].is_empty() && r[8].is_empty()), "a main category row");
         assert!(rows.iter().all(|r| !BALANCE_KINDS.contains(&r[2])), "no balance rows unless asked for");
     }
 
@@ -604,8 +621,8 @@ mod tests {
         assert!(rows.iter().all(|r| r.len() == header_len));
         let first = rows.first().unwrap();
         let last = rows.last().unwrap();
-        assert_eq!((first[0], first[2], first[11]), ("2026-11-01", "opening_balance", "Übertrag"));
-        assert_eq!((last[0], last[2], last[11]), ("2026-11-30", "closing_balance", "Balance at the end"));
+        assert_eq!((first[0], first[2], first[10]), ("2026-11-01", "opening_balance", "Übertrag"));
+        assert_eq!((last[0], last[2], last[10]), ("2026-11-30", "closing_balance", "Balance at the end"));
 
         let totals = transactions::totals(&db.conn(), &filter, today).unwrap();
         let eur = totals.currencies.iter().find(|c| c.currency == "EUR").unwrap();

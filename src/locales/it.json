@@ -1174,7 +1174,7 @@
     "categoryPath": "Una colonna",
     "categorySplit": "Principale + sotto",
     "categoryPathHint": "es. Ufficio > Tè",
-    "categorySplitHint": "aggiunge le colonne main_category e subcategory per filtri e tabelle pivot",
+    "categorySplitHint": "colonne main_category e subcategory al posto di un'unica colonna categoria, per filtri e tabelle pivot. L'importazione le legge entrambe",
     "balanceRows": "Riporto e saldo finale",
     "balanceRowsOff": "Escludi",
     "balanceRowsOn": "Come righe",

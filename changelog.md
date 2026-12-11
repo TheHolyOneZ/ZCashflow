@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.14
+
+### Changed
+
+- With *Settings → Data → Category columns → Main + sub* the export only has the `main_category` and `subcategory` columns, the `category` column is gone in that mode (#14). The CSV import reads the two columns and puts every entry back into its subcategory, so these files can still be imported. Files from earlier versions with all three columns import as before.
+
+### Fixed
+
+- On phones a second touch right after tapping *More* could land on *Search* in the menu that had just opened, and the search panel came up instead of the menu (#65). A tap in the first moment after a menu or dialog opens is now ignored, so the same can't happen with *+* and the new transaction form either.
+
+### Notes
+
+- No database or sync schema change. 1.8.13 and older 1.7/1.8 devices still sync.
+
 ## 1.8.13
 
 ### Added

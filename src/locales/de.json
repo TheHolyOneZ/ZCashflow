@@ -1135,7 +1135,7 @@
     "categoryPath": "Eine Spalte",
     "categorySplit": "Haupt + Unter",
     "categoryPathHint": "z. B. Büro > Tee",
-    "categorySplitHint": "zusätzliche Spalten main_category und subcategory für Filter und Pivot-Tabellen",
+    "categorySplitHint": "Spalten main_category und subcategory statt einer Kategorie-Spalte, für Filter und Pivot-Tabellen. Der Import liest beide",
     "balanceRows": "Übertrag und Endstand",
     "balanceRowsOff": "Weglassen",
     "balanceRowsOn": "Als Zeilen",
