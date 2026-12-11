@@ -83,6 +83,8 @@ enum Col {
     ToAccount,
     ToAmount,
     Category,
+    MainCategory,
+    Subcategory,
     Counterparty,
     Title,
     Note,
@@ -115,6 +117,17 @@ const ALIASES: &[(Col, &[&str])] = &[
     ),
     (Col::ToAmount, &["toamount", "creditedamount", "zielbetrag", "суммазачисления"]),
     (Col::Category, &["category", "kategorie", "categoria", "categorie", "kategoria", "kategori", "категория"]),
+    (
+        Col::MainCategory,
+        &[
+            "maincategory", "hauptkategorie", "categoriaprincipal", "categorieprincipale", "categoriaprincipale", "kategoriaglowna", "glownakategoria",
+            "anakategori", "основнаякатегория", "主分类",
+        ],
+    ),
+    (
+        Col::Subcategory,
+        &["subcategory", "unterkategorie", "subcategoria", "souscategorie", "sottocategoria", "podkategoria", "altkategori", "подкатегория", "子分类"],
+    ),
     (
         Col::Counterparty,
         &[
@@ -416,6 +429,14 @@ fn cell(row: &[String], map: &HashMap<Col, usize>, col: Col) -> String {
     map.get(&col).and_then(|&i| row.get(i)).map(|s| s.trim().to_owned()).unwrap_or_default()
 }
 
+fn category_cell(row: &[String], map: &HashMap<Col, usize>) -> String {
+    let whole = cell(row, map, Col::Category);
+    if !whole.is_empty() {
+        return whole;
+    }
+    [cell(row, map, Col::MainCategory), cell(row, map, Col::Subcategory)].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" > ")
+}
+
 fn dup_key(date: &str, kind: &str, amount: i64, account: &str, title: &str) -> String {
     format!("{date}|{kind}|{amount}|{account}|{}", fold(title))
 }
@@ -540,7 +561,7 @@ fn plan(conn: &Connection, text: &str, opts: &ImportOptions) -> AppResult<Parsed
         if title.is_empty() {
             title = counterparty.clone();
         }
-        let category_s = cell(row, &map, Col::Category);
+        let category_s = category_cell(row, &map);
         let (category, category_label) = if kind == "transfer" {
             (None, String::new())
         } else if !category_s.is_empty() {
@@ -912,11 +933,54 @@ mod tests {
         };
         let bytes = crate::domain::export::export(&db.conn(), &opts, today).unwrap().bytes;
         let text = String::from_utf8(bytes).unwrap();
+        assert!(!text.lines().next().unwrap().split(';').any(|h| h == "category"));
         let fresh = Db::open_in_memory().unwrap();
         let p = preview(&fresh.conn(), &text, &ImportOptions { skip_duplicates: true, ..Default::default() }).unwrap();
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         let same = preview(&db.conn(), &text, &ImportOptions { skip_duplicates: true, ..Default::default() }).unwrap();
         assert_eq!(same.duplicates, same.valid_rows, "every exported row is recognised by its reference");
+        assert!(same.new_categories.is_empty(), "main + sub finds the existing categories: {:?}", same.new_categories);
+
+        let one_column = crate::domain::export::ExportOptions { split_categories: false, ..opts };
+        let paths_text = String::from_utf8(crate::domain::export::export(&db.conn(), &one_column, today).unwrap().bytes).unwrap();
+        let paths: Vec<String> = parse_csv(&paths_text).into_iter().skip(1).map(|(_, r)| r[7].clone()).collect();
+        assert!(paths.iter().any(|p| p.contains(" > ")));
+        for row in &same.rows {
+            assert_eq!(row.category, paths[row.line - 2], "line {}", row.line);
+        }
+
+        let r = commit(&fresh, &text, &ImportOptions::default(), today).unwrap();
+        assert_eq!(r.imported, p.valid_rows);
+        let cats = categories::list(&fresh.conn()).unwrap();
+        let nested = paths.iter().find(|p| p.contains(" > ")).unwrap();
+        let (main, sub) = nested.split_once(" > ").unwrap();
+        let sub = cats.iter().find(|c| c.name == sub && c.parent_id.is_some()).expect("subcategory created");
+        let parent = cats.iter().find(|c| Some(&c.id) == sub.parent_id.as_ref()).unwrap();
+        assert_eq!(parent.name, main, "the subcategory sits under its main category again");
+    }
+
+    #[test]
+    fn builds_the_category_from_main_and_sub_columns() {
+        let db = Db::open_in_memory().unwrap();
+        let today = d("2026-12-11");
+        let csv = "Datum;Betrag;Hauptkategorie;Unterkategorie;Kategorie;Beschreibung\n\
+                   10.12.2026;-12,50;Freizeit;Kino;;Film\n\
+                   10.12.2026;-3,00;Freizeit;;;Eis\n\
+                   09.12.2026;-8,00;;Pizza;;Abendessen\n\
+                   08.12.2026;-5,00;Freizeit;Kino;Bücher;Roman\n";
+        assert_eq!(column_for("main_category"), Some(Col::MainCategory));
+        assert_eq!(column_for("Subcategory"), Some(Col::Subcategory));
+        let p = preview(&db.conn(), csv, &ImportOptions::default()).unwrap();
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        let labels: Vec<&str> = p.rows.iter().map(|r| r.category.as_str()).collect();
+        assert_eq!(labels, ["Freizeit > Kino", "Freizeit", "Pizza", "Bücher"], "a filled category column wins");
+        assert!(p.new_categories.contains(&"Freizeit > Kino".to_owned()));
+        commit(&db, csv, &ImportOptions::default(), today).unwrap();
+        let cats = categories::list(&db.conn()).unwrap();
+        let kino = cats.iter().find(|c| c.name == "Kino").unwrap();
+        let freizeit = cats.iter().find(|c| c.name == "Freizeit" && c.parent_id.is_none()).unwrap();
+        assert_eq!(kino.parent_id.as_ref(), Some(&freizeit.id));
+        assert_eq!(cats.iter().filter(|c| c.name == "Freizeit").count(), 1);
     }
 
     #[test]

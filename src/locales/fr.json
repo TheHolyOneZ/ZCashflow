@@ -1174,7 +1174,7 @@
     "categoryPath": "Une colonne",
     "categorySplit": "Principale + sous",
     "categoryPathHint": "p. ex. Bureau > Thé",
-    "categorySplitHint": "ajoute les colonnes main_category et subcategory pour les filtres et tableaux croisés",
+    "categorySplitHint": "colonnes main_category et subcategory au lieu d'une seule colonne de catégorie, pour les filtres et tableaux croisés. L'import lit les deux",
     "balanceRows": "Report et solde final",
     "balanceRowsOff": "Ne pas inclure",
     "balanceRowsOn": "En lignes",

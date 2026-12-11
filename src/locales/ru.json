@@ -1213,7 +1213,7 @@
     "categoryPath": "Один столбец",
     "categorySplit": "Основная + под",
     "categoryPathHint": "напр. Офис > Чай",
-    "categorySplitHint": "добавляет столбцы main_category и subcategory для фильтров и сводных таблиц",
+    "categorySplitHint": "столбцы main_category и subcategory вместо одного столбца категории, для фильтров и сводных таблиц. Импорт читает оба",
     "balanceRows": "Перенесено и итоговый баланс",
     "balanceRowsOff": "Не добавлять",
     "balanceRowsOn": "Строками",

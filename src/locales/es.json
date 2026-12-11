@@ -1174,7 +1174,7 @@
     "categoryPath": "Una columna",
     "categorySplit": "Principal + sub",
     "categoryPathHint": "p. ej. Oficina > Té",
-    "categorySplitHint": "añade las columnas main_category y subcategory para filtros y tablas dinámicas",
+    "categorySplitHint": "columnas main_category y subcategory en lugar de una sola columna de categoría, para filtros y tablas dinámicas. La importación lee ambas",
     "balanceRows": "Saldo anterior y final",
     "balanceRowsOff": "Omitir",
     "balanceRowsOn": "Como filas",

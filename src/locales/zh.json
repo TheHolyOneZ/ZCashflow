@@ -1135,7 +1135,7 @@
     "categoryPath": "单列",
     "categorySplit": "主分类 + 子分类",
     "categoryPathHint": "例如：办公 > 茶饮",
-    "categorySplitHint": "增加 main_category 和 subcategory 列，便于筛选和透视表",
+    "categorySplitHint": "用 main_category 和 subcategory 两列代替单一分类列，便于筛选和透视表。导入时两列都会读取",
     "balanceRows": "结转和期末余额",
     "balanceRowsOff": "不包含",
     "balanceRowsOn": "作为行",

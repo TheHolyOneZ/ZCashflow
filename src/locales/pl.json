@@ -1213,7 +1213,7 @@
     "categoryPath": "Jedna kolumna",
     "categorySplit": "Główna + pod",
     "categoryPathHint": "np. Biuro > Herbata",
-    "categorySplitHint": "dodaje kolumny main_category i subcategory do filtrów i tabel przestawnych",
+    "categorySplitHint": "kolumny main_category i subcategory zamiast jednej kolumny kategorii, do filtrów i tabel przestawnych. Import odczytuje obie",
     "balanceRows": "Przeniesione saldo i saldo końcowe",
     "balanceRowsOff": "Pomiń",
     "balanceRowsOn": "Jako wiersze",

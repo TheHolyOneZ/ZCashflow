@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { Dialog as D } from "radix-ui";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { isEarlyTap } from "@/lib/tap-guard";
 
 export function Dialog({
   open,
@@ -20,11 +21,21 @@ export function Dialog({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  const swallowEarlyTap = (e: MouseEvent) => {
+    if (!isEarlyTap(openedAt.current, performance.now(), e.detail)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-[fade-in_150ms_ease-out]" />
         <D.Content
+          onClickCapture={swallowEarlyTap}
           className={cn(
             "fixed z-50 flex max-h-[92dvh] outline-none flex-col overflow-hidden border border-border bg-surface shadow-2xl",
             "inset-x-0 bottom-0 rounded-t-2xl pb-[env(safe-area-inset-bottom)]",

@@ -1135,7 +1135,7 @@
     "categoryPath": "One column",
     "categorySplit": "Main + sub",
     "categoryPathHint": "e.g. Office > Tea",
-    "categorySplitHint": "adds main_category and subcategory columns for filters and pivot tables",
+    "categorySplitHint": "main_category and subcategory instead of one category column, for filters and pivot tables. The import reads both",
     "balanceRows": "Carried over and end balance",
     "balanceRowsOff": "Leave out",
     "balanceRowsOn": "As rows",

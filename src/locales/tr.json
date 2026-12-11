@@ -1135,7 +1135,7 @@
     "categoryPath": "Tek sütun",
     "categorySplit": "Ana + alt",
     "categoryPathHint": "örn. Ofis > Çay",
-    "categorySplitHint": "filtreler ve pivot tablolar için main_category ve subcategory sütunlarını ekler",
+    "categorySplitHint": "filtreler ve pivot tablolar için tek kategori sütunu yerine main_category ve subcategory sütunları. İçe aktarma ikisini de okur",
     "balanceRows": "Devreden ve dönem sonu bakiyesi",
     "balanceRowsOff": "Ekleme",
     "balanceRowsOn": "Satır olarak",
