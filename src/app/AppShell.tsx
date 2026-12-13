@@ -415,7 +415,7 @@ export function AppShell() {
             setMoreOpen(false);
             setPalette(true);
           }}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-[13px] text-muted"
+          className="mt-3 mb-10 flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-[13px] text-muted"
         >
           <Search className="size-4" />
           {t("common.search")}

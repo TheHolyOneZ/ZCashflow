@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.15
+
+### Fixed
+
+- A recurring payment you had already changed on one device went back to the planned amount when another device booked it later and then synced (#66). Automatic bookings no longer replace an entry you edited or deleted, no matter which device was opened last. Interest from deposits works the same way.
+- When a recurring payment was changed or deleted on one device before it was due, another device that hadn't synced yet could still book the old amount, the old date or the deleted payment. With the next sync such a booking now gets the new amount or goes away, unless you changed it yourself. Payments booked before you changed the plan stay as they are.
+- A device whose clock runs behind could lose its own edits in a sync after the app was restarted.
+
+### Changed
+
+- *Search* in the *More* menu on phones sits a bit higher, so it's no longer right above the *More* tab (#65).
+
+### Notes
+
+- No database or sync schema change. 1.8.14 and older 1.7/1.8 devices still sync. Update all your devices though, because an older one still books recurring payments the old way and can undo an edit made on another device.
+
 ## 1.8.14
 
 ### Changed

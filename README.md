@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.14](#-whats-new-in-1814)
+- [What's new in 1.8.15](#-whats-new-in-1815)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,14 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.14
+## 🆕 What's new in 1.8.15
+
+- **Edited payments stay edited** (#66) – a recurring payment you changed or deleted on one device no longer comes back with the planned amount when another device books it later and then syncs. The same goes for deposit interest, and for payments whose plan was changed or deleted before they were due.
+- **More menu on phones** (#65) – *Search* sits a bit higher, away from the *More* tab.
+
+No database or sync schema change – 1.8.14 and older 1.7/1.8 devices still sync. Update all of them, since an older device can still undo an edit this way.
+
+### 1.8.14
 
 - **Main + sub without the extra column** (#14) – with *Category columns → Main + sub* the export has `main_category` and `subcategory` only, without `category` next to them. The CSV import reads both columns and puts every entry back into its subcategory.
 - **No more search panel by accident** (#65) – on phones a quick second touch after tapping *More* no longer opens the search instead of the menu.
@@ -342,6 +349,7 @@ See [changelog.md](changelog.md) for the full change list.
 - Roles per device: full access, read-only, receipts-only
 - Receipt photos are transferred too
 - Corrected balances sync independently from account name and color changes
+- Automatic bookings never replace an entry you edited or deleted on another device
 
 </td>
 </tr>

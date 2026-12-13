@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::recurring::Occurrence;
 use super::{accounts, transactions};
+use crate::clock::AUTO_PREFIX;
 use crate::db::{det_id, new_id, now_rfc3339, Db};
 use crate::error::{AppError, AppResult};
 
@@ -34,6 +35,8 @@ pub struct Deposit {
     pub payment_count: u32,
     pub next_payment_on: Option<String>,
     pub next_payment_minor: Option<i64>,
+    #[serde(skip)]
+    pub updated_hlc: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -66,7 +69,7 @@ const SELECT: &str = "
     SELECT d.id, d.name, d.account_id, d.payout_account_id, d.category_id, d.rate_ppm, d.every, d.start_on,
            d.first_payment_on, d.end_on, d.post_from, d.closed_on, d.close_rate_ppm, d.renewed_from,
            (SELECT n.id FROM deposits n WHERE n.renewed_from = d.id AND n.deleted = 0 LIMIT 1),
-           d.note, a.currency
+           d.note, a.currency, d.updated_hlc
     FROM deposits d JOIN accounts a ON a.id = d.account_id
     WHERE d.deleted = 0 AND a.deleted = 0";
 
@@ -94,6 +97,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Deposit> {
         payment_count: 0,
         next_payment_on: None,
         next_payment_minor: None,
+        updated_hlc: r.get(17)?,
     })
 }
 
@@ -274,7 +278,15 @@ fn key_exists(conn: &Connection, key: &str) -> AppResult<bool> {
         .is_some())
 }
 
-fn put(db: &Db, conn: &Connection, dep: &Deposit, key: &str, on: NaiveDate, signed_minor: i64) -> AppResult<()> {
+fn put(
+    db: &Db,
+    conn: &Connection,
+    dep: &Deposit,
+    key: &str,
+    on: NaiveDate,
+    signed_minor: i64,
+    stamp: Option<String>,
+) -> AppResult<()> {
     let id = det_id("deposit", key);
     let exists = conn.query_row("SELECT 1 FROM transactions WHERE id = ?1", [&id], |_| Ok(())).optional()?.is_some();
     if signed_minor == 0 {
@@ -308,7 +320,7 @@ fn put(db: &Db, conn: &Connection, dep: &Deposit, key: &str, on: NaiveDate, sign
             db,
             conn,
             &input,
-            transactions::SystemLinks { id: Some(id), recurring_rule_id: None, occurrence_key: Some(key) },
+            transactions::SystemLinks { id: Some(id), recurring_rule_id: None, occurrence_key: Some(key), stamp },
         )?;
         return Ok(());
     }
@@ -614,7 +626,7 @@ pub fn close(db: &Db, id: &str, on: &str, rate_ppm: i64, today: NaiveDate) -> Ap
         )?;
         dep.closed_on = Some(on.to_string());
         let numbers = close_numbers(&tx, &dep, on, rate_ppm)?;
-        put(db, &tx, &dep, &close_key(id), on, numbers.difference_minor)?;
+        put(db, &tx, &dep, &close_key(id), on, numbers.difference_minor, None)?;
         tx.execute(
             "UPDATE deposits SET closed_on = ?2, close_rate_ppm = ?3, updated_hlc = ?4 WHERE id = ?1",
             params![id, on.to_string(), rate_ppm, db.hlc.tick()],
@@ -632,7 +644,7 @@ pub fn reopen(db: &Db, id: &str, today: NaiveDate) -> AppResult<Deposit> {
         if dep.closed_on.is_none() {
             return Err(AppError::Invalid("the deposit is not closed".into()));
         }
-        put(db, &tx, &dep, &close_key(id), date(dep.closed_on.as_deref().unwrap_or_default()), 0)?;
+        put(db, &tx, &dep, &close_key(id), date(dep.closed_on.as_deref().unwrap_or_default()), 0, None)?;
         tx.execute(
             "UPDATE deposits SET closed_on = NULL, close_rate_ppm = NULL, updated_hlc = ?2 WHERE id = ?1",
             params![id, db.hlc.tick()],
@@ -658,7 +670,7 @@ fn book_due(db: &Db, conn: &Connection, dep: &Deposit, today: NaiveDate) -> AppR
         let from = if i == 0 { dep.start() } else { dates[i - 1] };
         let amount = interest_between(conn, dep, from, &[p], dep.rate_ppm, false)?[0];
         if amount > 0 {
-            put(db, conn, dep, &key, p, amount)?;
+            put(db, conn, dep, &key, p, amount, Some(db.hlc.auto(&dep.updated_hlc)))?;
             posted += 1;
         }
     }
@@ -677,6 +689,24 @@ pub fn materialize_due(db: &Db, today: NaiveDate) -> AppResult<usize> {
     }
     tx.commit()?;
     Ok(posted)
+}
+
+pub fn drop_outdated(db: &Db, conn: &Connection) -> AppResult<usize> {
+    let mut dropped = 0;
+    for dep in load(conn)? {
+        let Some(closed_on) = &dep.closed_on else { continue };
+        let p = prefix(&dep.id);
+        dropped += conn.execute(
+            "UPDATE transactions SET deleted = 1, occurrence_key = NULL, updated_hlc = ?5
+             WHERE deleted = 0 AND occurred_on >= ?1 AND substr(occurrence_key, 1, ?2) = ?3 AND occurrence_key <> ?4
+               AND substr(updated_hlc, 1, ?6) = ?7",
+            params![
+                closed_on, p.len() as i64, p, close_key(&dep.id), db.hlc.auto(&dep.updated_hlc),
+                AUTO_PREFIX.len() as i64, AUTO_PREFIX
+            ],
+        )?;
+    }
+    Ok(dropped)
 }
 
 pub fn occurrences(conn: &Connection, today: NaiveDate, to: NaiveDate) -> AppResult<Vec<Occurrence>> {

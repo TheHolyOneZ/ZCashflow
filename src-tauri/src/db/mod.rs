@@ -113,9 +113,11 @@ impl Db {
         migrations().to_latest(&mut conn)?;
 
         let device_id = ensure_device_id(&conn)?;
+        let hlc = Hlc::new(device_id);
+        observe_newest(&conn, &hlc)?;
         let db = Self {
             conn: Mutex::new(conn),
-            hlc: Hlc::new(device_id),
+            hlc,
             files_dir,
             plain_path,
             vault: Mutex::new(vault),
@@ -503,10 +505,8 @@ fn adopt_device(current: &Connection, restored: &mut Connection, hlc: &Hlc) -> A
     tx.execute("DELETE FROM sync_changes", [])?;
     tx.execute("DELETE FROM sqlite_sequence WHERE name = 'sync_changes'", [])?;
     tx.execute("INSERT INTO sqlite_sequence (name, seq) VALUES ('sync_changes', ?1)", [seq.max(restored_seq)])?;
+    observe_newest(&tx, hlc)?;
     for (tbl, pk) in crate::sync::rows::TABLES {
-        if let Some(newest) = tx.query_row(&format!("SELECT max(updated_hlc) FROM {tbl}"), [], |r| r.get::<_, Option<String>>(0))? {
-            hlc.observe(&newest);
-        }
         let ids: Vec<String> = tx.prepare(&format!("SELECT {pk} FROM {tbl}"))?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         let mut stamp = tx.prepare(&format!("UPDATE {tbl} SET updated_hlc = ?1 WHERE {pk} = ?2"))?;
         for id in ids {
@@ -514,6 +514,15 @@ fn adopt_device(current: &Connection, restored: &mut Connection, hlc: &Hlc) -> A
         }
     }
     tx.commit()?;
+    Ok(())
+}
+
+fn observe_newest(conn: &Connection, hlc: &Hlc) -> AppResult<()> {
+    for (tbl, _) in crate::sync::rows::TABLES {
+        if let Some(newest) = conn.query_row(&format!("SELECT max(updated_hlc) FROM {tbl}"), [], |r| r.get::<_, Option<String>>(0))? {
+            hlc.observe(&newest);
+        }
+    }
     Ok(())
 }
 
@@ -542,6 +551,16 @@ pub fn now_rfc3339() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_after_a_restart_are_newer_than_what_was_synced() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.db");
+        let ahead = "9000000000000-0003-other";
+        Db::open(&path).unwrap().conn().execute("UPDATE categories SET updated_hlc = ?1", [ahead]).unwrap();
+        let db = Db::open(&path).unwrap();
+        assert!(db.hlc.tick().as_str() > ahead);
+    }
 
     #[test]
     fn migrations_are_valid() {

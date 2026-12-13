@@ -432,6 +432,7 @@ pub struct SystemLinks<'a> {
     pub id: Option<String>,
     pub recurring_rule_id: Option<&'a str>,
     pub occurrence_key: Option<&'a str>,
+    pub stamp: Option<String>,
 }
 
 pub fn insert(db: &Db, conn: &Connection, input: &TransactionInput, links: SystemLinks) -> AppResult<String> {
@@ -442,6 +443,7 @@ pub fn insert(db: &Db, conn: &Connection, input: &TransactionInput, links: Syste
     };
     let id = links.id.clone().unwrap_or_else(new_id);
     let r#ref = next_ref(conn, v.occurred_on.year())?;
+    let stamp = links.stamp.unwrap_or_else(|| db.hlc.tick());
     conn.execute(
         "INSERT INTO transactions (id, ref, kind, amount_minor, currency, occurred_on, account_id,
                                    to_account_id, category_id, counterparty_id, title, note, tags,
@@ -452,7 +454,7 @@ pub fn insert(db: &Db, conn: &Connection, input: &TransactionInput, links: Syste
             id, r#ref, input.kind, input.amount_minor, v.currency, v.occurred_on.to_string(),
             input.account_id, input.to_account_id, input.category_id, counterparty_id, v.title,
             input.note, v.tags, links.recurring_rule_id, links.occurrence_key, input.debt_id,
-            input.goal_id, now_rfc3339(), db.device_id(), db.hlc.tick(), v.occurred_time, v.to_amount_minor
+            input.goal_id, now_rfc3339(), db.device_id(), stamp, v.occurred_time, v.to_amount_minor
         ],
     )?;
     Ok(id)
