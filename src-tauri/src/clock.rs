@@ -1,6 +1,12 @@
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub const AUTO_PREFIX: &str = "0000000000000-0000-auto/";
+
+pub fn millis_of(stamp: &str) -> Option<i64> {
+    decode(stamp).and_then(|s| i64::try_from(s.millis).ok())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct State {
     millis: u64,
@@ -48,6 +54,10 @@ impl Hlc {
         self.encode(*st)
     }
 
+    pub fn auto(&self, source: &str) -> String {
+        format!("{AUTO_PREFIX}{source}/{}", self.tick())
+    }
+
     pub fn observe(&self, remote: &str) {
         let Some(remote) = decode(remote) else { return };
         let mut st = self.state.lock().unwrap();
@@ -70,7 +80,6 @@ impl Hlc {
     }
 }
 
-#[allow(dead_code)]
 fn decode(s: &str) -> Option<State> {
     let mut parts = s.splitn(3, '-');
     let millis = parts.next()?.parse().ok()?;
@@ -103,6 +112,22 @@ mod tests {
         hlc.observe(remote);
         let next = hlc.tick();
         assert!(next.as_str() > remote, "{next} should sort after {remote}");
+    }
+
+    #[test]
+    fn automatic_stamps_lose_to_edits_and_follow_their_source() {
+        let a = Hlc::with_clock("a", frozen);
+        let b = Hlc::with_clock("b", frozen);
+        let edit = a.tick();
+        let old_rule = a.tick();
+        let new_rule = a.tick();
+        let late = b.auto(&old_rule);
+        assert!(late < edit, "{late} should sort before {edit}");
+        assert!(b.auto(&old_rule) < a.auto(&new_rule));
+        assert!(late.starts_with(AUTO_PREFIX));
+        assert_eq!(millis_of(&edit), Some(1_000));
+        b.observe(&late);
+        assert!(b.tick() > late);
     }
 
     #[test]

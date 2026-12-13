@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::db::Db;
+use crate::domain::{deposits, recurring};
 use crate::error::AppResult;
 
 pub const TABLES: &[(&str, &str)] = &[
@@ -150,9 +151,15 @@ fn apply_rows(db: &Db, conn: &mut Connection, changes: &[RowChange], only: Optio
             stats.skipped += 1;
             continue;
         };
-        let local: Option<String> = tx
+        let mut local: Option<String> = tx
             .query_row(&format!("SELECT updated_hlc FROM {} WHERE {pk} = ?1", change.tbl), [id], |r| r.get(0))
             .optional()?;
+        if let Some(key) = change.row.get("occurrence_key").and_then(Value::as_str).filter(|_| change.tbl == "transactions") {
+            let twin: Option<String> = tx
+                .query_row("SELECT updated_hlc FROM transactions WHERE occurrence_key = ?1 AND id <> ?2", [key, id], |r| r.get(0))
+                .optional()?;
+            local = local.max(twin);
+        }
         if local.as_deref().is_some_and(|l| l >= incoming.as_str()) {
             stats.skipped += 1;
             continue;
@@ -186,6 +193,10 @@ fn apply_rows(db: &Db, conn: &mut Connection, changes: &[RowChange], only: Optio
                 stats.failed += 1;
             }
         }
+    }
+    if only.is_none() {
+        recurring::revise_outdated(db, &tx)?;
+        deposits::drop_outdated(db, &tx)?;
     }
     tx.commit()?;
     Ok(stats)
@@ -331,6 +342,211 @@ mod tests {
         let after = accounts::get(&b.conn(), &card.id).unwrap();
         assert_eq!(after.name, "Visa");
         assert_eq!(after.credit_limit_minor, Some(5_000_000), "a row from an older device without the columns keeps them");
+    }
+
+    fn monthly_rule(db: &Db, id: Option<String>, start_on: &str, amount_minor: i64, today: chrono::NaiveDate) -> String {
+        let acc = accounts::list(&db.conn()).unwrap()[0].id.clone();
+        recurring::upsert(
+            db,
+            recurring::RecurringInput {
+                id,
+                title: "Rent".into(),
+                kind: "expense".into(),
+                amount_minor,
+                account_id: acc,
+                to_account_id: None,
+                category_id: None,
+                counterparty: None,
+                freq: "monthly".into(),
+                interval_n: 1,
+                start_on: start_on.into(),
+                end_on: None,
+                max_count: None,
+                auto_post: true,
+                backfill: false,
+                occurred_time: None,
+                note: None,
+            },
+            today,
+        )
+        .unwrap()
+        .id
+    }
+
+    fn with_amount(t: &transactions::Transaction, amount_minor: i64) -> transactions::TransactionInput {
+        transactions::TransactionInput {
+            kind: t.kind.clone(),
+            amount_minor,
+            currency: None,
+            occurred_on: t.occurred_on.clone(),
+            occurred_time: None,
+            account_id: t.account_id.clone(),
+            to_account_id: None,
+            to_amount_minor: None,
+            category_id: None,
+            counterparty: None,
+            title: t.title.clone(),
+            note: None,
+            tags: vec![],
+            debt_id: None,
+            goal_id: None,
+        }
+    }
+
+    fn booked(db: &Db) -> Vec<(String, i64)> {
+        let mut out: Vec<(String, i64)> = transactions::list(&db.conn(), &Default::default())
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.occurred_on, t.amount_minor))
+            .collect();
+        out.sort();
+        out
+    }
+
+    fn paired() -> (Db, Db, i64, i64) {
+        let phone = Db::open_in_memory().unwrap();
+        let pc = Db::open_in_memory().unwrap();
+        let (mut c_phone, mut c_pc) = (0, 0);
+        sync(&phone, &pc, &mut c_phone);
+        sync(&pc, &phone, &mut c_pc);
+        (phone, pc, c_phone, c_pc)
+    }
+
+    fn day(s: &str) -> chrono::NaiveDate {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn late_automatic_booking_does_not_undo_an_edit() {
+        for pc_first in [true, false] {
+            let (phone, pc, mut c_phone, mut c_pc) = paired();
+            monthly_rule(&phone, None, "2099-01-10", 1_000_000, day("2099-01-01"));
+            sync(&phone, &pc, &mut c_phone);
+
+            recurring::materialize_due(&phone, day("2099-02-10")).unwrap();
+            let all = transactions::list(&phone.conn(), &Default::default()).unwrap();
+            let jan = all.iter().find(|t| t.occurred_on == "2099-01-10").unwrap();
+            let feb = all.iter().find(|t| t.occurred_on == "2099-02-10").unwrap();
+            transactions::update(&phone, &jan.id, with_amount(jan, 500_000)).unwrap();
+            transactions::delete(&phone, &feb.id, false).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert_eq!(recurring::materialize_due(&pc, day("2099-02-10")).unwrap(), 2);
+
+            if pc_first {
+                sync(&pc, &phone, &mut c_pc);
+                sync(&phone, &pc, &mut c_phone);
+            } else {
+                sync(&phone, &pc, &mut c_phone);
+                sync(&pc, &phone, &mut c_pc);
+            }
+            for db in [&phone, &pc] {
+                assert_eq!(booked(db), [("2099-01-10".to_string(), 500_000)]);
+            }
+        }
+    }
+
+    #[test]
+    fn bookings_made_from_an_outdated_rule_follow_the_new_one() {
+        let (phone, pc, mut c_phone, mut c_pc) = paired();
+        let start = day("2099-01-01");
+        let raised = monthly_rule(&phone, None, "2099-01-10", 1_000, start);
+        let moved = monthly_rule(&phone, None, "2099-01-11", 2_000, start);
+        let cancelled = monthly_rule(&phone, None, "2099-01-12", 3_000, start);
+        sync(&phone, &pc, &mut c_phone);
+
+        monthly_rule(&phone, Some(raised), "2099-01-10", 1_500, start);
+        monthly_rule(&phone, Some(moved), "2099-01-15", 2_000, start);
+        recurring::delete(&phone, &cancelled).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(recurring::materialize_due(&pc, day("2099-01-20")).unwrap(), 3);
+
+        sync(&pc, &phone, &mut c_pc);
+        sync(&phone, &pc, &mut c_phone);
+        for db in [&phone, &pc] {
+            recurring::materialize_due(db, day("2099-01-20")).unwrap();
+        }
+        sync(&pc, &phone, &mut c_pc);
+        sync(&phone, &pc, &mut c_phone);
+        for db in [&phone, &pc] {
+            assert_eq!(booked(db), [("2099-01-10".to_string(), 1_500), ("2099-01-15".to_string(), 2_000)]);
+        }
+    }
+
+    #[test]
+    fn changing_a_rule_later_keeps_what_was_booked() {
+        let (phone, pc, mut c_phone, mut c_pc) = paired();
+        let rule = monthly_rule(&phone, None, "2026-01-10", 1_000, day("2026-01-10"));
+        sync(&phone, &pc, &mut c_phone);
+        recurring::materialize_due(&pc, day("2026-02-10")).unwrap();
+        monthly_rule(&phone, Some(rule.clone()), "2026-01-10", 1_500, day("2026-01-10"));
+        recurring::delete(&phone, &rule).unwrap();
+        sync(&pc, &phone, &mut c_pc);
+        sync(&phone, &pc, &mut c_phone);
+        for db in [&phone, &pc] {
+            assert_eq!(booked(db), [("2026-01-10".to_string(), 1_000), ("2026-02-10".to_string(), 1_000)]);
+        }
+    }
+
+    #[test]
+    fn late_interest_does_not_undo_an_edit_or_a_closed_deposit() {
+        let (phone, pc, mut c_phone, mut c_pc) = paired();
+        let start = day("2026-01-01");
+        let savings = accounts::upsert(
+            &phone,
+            accounts::AccountInput { id: None, name: "Savings".into(), kind: "savings".into(), currency: "EUR".into(), opening_minor: 10_000_000, color: None, archived: false, icon: None, credit_limit_minor: None },
+        )
+        .unwrap()
+        .id;
+        let dep = deposits::upsert(
+            &phone,
+            deposits::DepositInput {
+                id: None,
+                name: "Deposit".into(),
+                account_id: savings,
+                payout_account_id: None,
+                category_id: None,
+                rate_ppm: 50_000,
+                every: "month".into(),
+                start_on: "2026-01-01".into(),
+                first_payment_on: None,
+                end_on: None,
+                note: None,
+                backfill: true,
+            },
+            start,
+        )
+        .unwrap();
+        sync(&phone, &pc, &mut c_phone);
+
+        deposits::materialize_due(&phone, day("2026-02-01")).unwrap();
+        let t = transactions::list(&phone.conn(), &Default::default()).unwrap().remove(0);
+        transactions::update(&phone, &t.id, with_amount(&t, 12_345)).unwrap();
+        deposits::close(&phone, &dep.id, "2026-02-15", 50_000, day("2026-02-15")).unwrap();
+        let expected = booked(&phone);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(deposits::materialize_due(&pc, day("2026-03-01")).unwrap(), 2);
+
+        sync(&pc, &phone, &mut c_pc);
+        sync(&phone, &pc, &mut c_phone);
+        assert!(expected.contains(&("2026-02-01".to_string(), 12_345)));
+        assert_eq!(booked(&phone), expected);
+        assert_eq!(booked(&pc), expected);
+    }
+
+    #[test]
+    fn one_payment_under_two_ids_keeps_the_newer_row_on_both_devices() {
+        let (phone, pc, mut c_phone, mut c_pc) = paired();
+        let rule = monthly_rule(&phone, None, "2099-01-10", 1_000, day("2099-01-01"));
+        sync(&phone, &pc, &mut c_phone);
+        recurring::materialize_due(&phone, day("2099-01-10")).unwrap();
+        phone.conn().execute("UPDATE transactions SET id = 'other', amount_minor = 700, updated_hlc = ?1 WHERE recurring_rule_id = ?2", [&phone.hlc.tick(), &rule]).unwrap();
+        recurring::materialize_due(&pc, day("2099-01-10")).unwrap();
+        sync(&pc, &phone, &mut c_pc);
+        sync(&phone, &pc, &mut c_phone);
+        sync(&pc, &phone, &mut c_pc);
+        for db in [&phone, &pc] {
+            assert_eq!(booked(db), [("2099-01-10".to_string(), 700)]);
+        }
     }
 
     #[test]

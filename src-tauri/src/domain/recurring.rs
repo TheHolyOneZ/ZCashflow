@@ -5,6 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 use super::{counterparties, transactions};
+use crate::clock::{millis_of, AUTO_PREFIX};
 use crate::db::{new_id, now_rfc3339, Db};
 use crate::error::{AppError, AppResult};
 
@@ -121,6 +122,8 @@ pub struct RecurringRule {
     pub monthly_minor: i64,
     pub posted_count: u32,
     pub skipped_count: u32,
+    #[serde(skip)]
+    pub updated_hlc: String,
 }
 
 impl RecurringRule {
@@ -179,7 +182,8 @@ const SELECT: &str = "
            (SELECT d.id FROM debts d WHERE d.recurring_rule_id = r.id AND d.deleted = 0 LIMIT 1),
            (SELECT count(*) FROM transactions t WHERE t.recurring_rule_id = r.id AND t.deleted = 0),
            r.occurred_time,
-           (SELECT count(*) FROM recurring_skips s WHERE s.rule_id = r.id AND s.deleted = 0)
+           (SELECT count(*) FROM recurring_skips s WHERE s.rule_id = r.id AND s.deleted = 0),
+           r.updated_hlc
     FROM recurring_rules r
     LEFT JOIN counterparties c ON c.id = r.counterparty_id
     WHERE r.deleted = 0";
@@ -208,6 +212,7 @@ fn from_row(r: &Row) -> rusqlite::Result<RecurringRule> {
         debt_id: r.get(18)?,
         posted_count: r.get(19)?,
         skipped_count: r.get(21)?,
+        updated_hlc: r.get(22)?,
         next_on: None,
         monthly_minor: 0,
     })
@@ -399,7 +404,15 @@ pub fn occurrences(conn: &Connection, today: NaiveDate, to: NaiveDate) -> AppRes
     Ok(out)
 }
 
-fn post(db: &Db, conn: &Connection, rule: &RecurringRule, on: NaiveDate, amount_minor: i64, booked_on: NaiveDate) -> AppResult<String> {
+fn post(
+    db: &Db,
+    conn: &Connection,
+    rule: &RecurringRule,
+    on: NaiveDate,
+    amount_minor: i64,
+    booked_on: NaiveDate,
+    stamp: Option<String>,
+) -> AppResult<String> {
     let key = occurrence_key(&rule.id, on);
     let input = transactions::TransactionInput {
         kind: rule.kind.clone(),
@@ -426,6 +439,7 @@ fn post(db: &Db, conn: &Connection, rule: &RecurringRule, on: NaiveDate, amount_
             id: Some(crate::db::det_id("occurrence", &key)),
             recurring_rule_id: Some(&rule.id),
             occurrence_key: Some(&key),
+            stamp,
         },
     )
 }
@@ -450,13 +464,60 @@ fn materialize_until(db: &Db, today: NaiveDate, now: Option<chrono::NaiveTime>) 
     for rule in rules.iter().filter(|r| r.auto_post) {
         for d in rule.schedule().between(date(&rule.post_from), today) {
             if !handled.contains(&occurrence_key(&rule.id, d)) && !not_yet(rule, d) {
-                post(db, &tx, rule, d, rule.amount_minor, d)?;
+                post(db, &tx, rule, d, rule.amount_minor, d, Some(db.hlc.auto(&rule.updated_hlc)))?;
                 posted += 1;
             }
         }
     }
     tx.commit()?;
     Ok(posted)
+}
+
+pub fn revise_outdated(db: &Db, conn: &Connection) -> AppResult<usize> {
+    let booked: Vec<(String, String, String)> = conn
+        .prepare(
+            "SELECT t.id, t.recurring_rule_id, t.occurrence_key FROM transactions t
+             JOIN recurring_rules r ON r.id = t.recurring_rule_id
+             WHERE t.deleted = 0 AND t.occurrence_key IS NOT NULL
+               AND substr(t.updated_hlc, 1, ?1) = ?2
+               AND substr(t.updated_hlc, ?1 + 1, length(r.updated_hlc)) < r.updated_hlc",
+        )?
+        .query_map(params![AUTO_PREFIX.len() as i64, AUTO_PREFIX], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut revised = 0;
+    for (id, rule_id, key) in booked {
+        let Some(on) = key.rsplit(':').next().and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()) else { continue };
+        let updated: String = conn.query_row("SELECT updated_hlc FROM recurring_rules WHERE id = ?1", [&rule_id], |r| r.get(0))?;
+        let changed_on = millis_of(&updated)
+            .and_then(chrono::DateTime::from_timestamp_millis)
+            .map(|t| t.with_timezone(&chrono::Local).date_naive());
+        if changed_on.is_none_or(|c| c >= on) {
+            continue;
+        }
+        let rule = match get(conn, &rule_id, on) {
+            Ok(rule) => Some(rule).filter(|r| r.schedule().between(on, on).contains(&on)),
+            Err(AppError::NotFound(_)) => None,
+            Err(e) => return Err(e),
+        };
+        revised += match rule {
+            Some(r) => conn.execute(
+                "UPDATE transactions SET kind = ?2, amount_minor = ?3, currency = ?4, account_id = ?5, to_account_id = ?6,
+                        category_id = ?7, counterparty_id = ?8, title = ?9, occurred_time = ?10, debt_id = ?11,
+                        to_amount_minor = NULL, updated_hlc = ?12
+                 WHERE id = ?1",
+                params![
+                    id, r.kind, r.amount_minor, r.currency, r.account_id, r.to_account_id, r.category_id,
+                    r.counterparty_id, r.title, r.occurred_time, r.debt_id, db.hlc.auto(&updated)
+                ],
+            )?,
+            None => conn.execute(
+                "UPDATE transactions SET deleted = 1, updated_hlc = ?2
+                 WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.transaction_id = ?1 AND a.deleted = 0)",
+                params![id, db.hlc.auto(&updated)],
+            )?,
+        };
+    }
+    Ok(revised)
 }
 
 pub fn confirm(
@@ -478,7 +539,7 @@ pub fn confirm(
     let mut conn = db.conn();
     let tx = conn.transaction()?;
     let rule = get(&tx, rule_id, today)?;
-    let id = post(db, &tx, &rule, on, amount_minor.unwrap_or(rule.amount_minor), booked_on)?;
+    let id = post(db, &tx, &rule, on, amount_minor.unwrap_or(rule.amount_minor), booked_on, None)?;
     tx.commit()?;
     Ok(id)
 }
