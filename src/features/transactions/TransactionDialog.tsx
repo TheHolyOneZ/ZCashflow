@@ -24,6 +24,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   invalidateData,
   useAccounts,
+  useAppInfo,
   useRecurring,
   useDeleteTransaction,
   useSaveTransaction,
@@ -53,6 +54,7 @@ interface FormState {
 function initialState(
   source: { editing: Transaction } | { draft: Partial<TransactionInput> },
   fallbackAccount: string,
+  currencyOf: (accountId?: string | null) => string,
 ): FormState {
   if ("editing" in source) {
     const tx = source.editing;
@@ -75,13 +77,13 @@ function initialState(
   const occurredOn = d.occurredOn ?? isoDate();
   return {
     kind: d.kind ?? "expense",
-    amount: d.amountMinor ? minorToInput(d.amountMinor, "EUR", activeLocale()) : "",
+    amount: d.amountMinor ? minorToInput(d.amountMinor, currencyOf(d.accountId), activeLocale()) : "",
     title: d.title ?? "",
     occurredOn,
-    time: d.occurredTime ?? entryTime(occurredOn) ?? "",
+    time: (d.occurredTime === undefined ? entryTime(occurredOn) : d.occurredTime) ?? "",
     accountId: d.accountId ?? fallbackAccount,
     toAccountId: d.toAccountId ?? "",
-    toAmount: d.toAmountMinor ? minorToInput(d.toAmountMinor, "EUR", activeLocale()) : "",
+    toAmount: d.toAmountMinor ? minorToInput(d.toAmountMinor, currencyOf(d.toAccountId), activeLocale()) : "",
     categoryId: d.categoryId ?? "",
     counterparty: d.counterparty ?? "",
     note: d.note ?? "",
@@ -144,7 +146,10 @@ function TransactionForm({
   const newTxAccount = usePrefs((s) => s.newTxAccount);
   const preferredAccount = newTxAccount === "first" ? null : newTxAccount === "last" ? readLastAccount() : newTxAccount;
   const fallbackAccount = (activeAccounts.find((a) => a.id === preferredAccount) ?? activeAccounts[0])?.id ?? "";
-  const [form, setForm] = useState<FormState>(() => initialState(source, fallbackAccount));
+  const mainCurrency = useAppInfo().data?.mainCurrency ?? "EUR";
+  const [form, setForm] = useState<FormState>(() =>
+    initialState(source, fallbackAccount, (id) => accounts.find((a) => a.id === id)?.currency ?? mainCurrency),
+  );
   const [showMore, setShowMore] = useState(
     () => !!(editing?.note || editing?.tags.length) || ("draft" in source && !!source.draft.note),
   );
@@ -230,6 +235,7 @@ function TransactionForm({
       onAgain({
         kind: form.kind,
         occurredOn: form.occurredOn,
+        occurredTime: timeTouched ? time || null : undefined,
         accountId: form.accountId,
         toAccountId: form.kind === "transfer" ? form.toAccountId || null : null,
       });

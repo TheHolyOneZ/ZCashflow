@@ -28,6 +28,8 @@ export type ExportCategories = "path" | "split";
 export type TxEnter = "save" | "next";
 export type LockAfter = "never" | "0" | "1" | "5" | "15";
 export type TimeFormat = "24" | "12";
+export type OtherDayTime = "empty" | "now";
+export type SearchScope = "all" | "month";
 
 export const DASHBOARD_WIDGETS = [
   "hero",
@@ -76,6 +78,8 @@ export interface Prefs {
   searchSuggestions: boolean;
   lockAfter: LockAfter;
   timeFormat: TimeFormat;
+  otherDayTime: OtherDayTime;
+  searchScope: SearchScope;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -110,6 +114,8 @@ export const DEFAULT_PREFS: Prefs = {
   searchSuggestions: false,
   lockAfter: "5",
   timeFormat: "24",
+  otherDayTime: "empty",
+  searchScope: "all",
 };
 
 const KEY = "zc.prefs";

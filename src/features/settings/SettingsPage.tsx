@@ -27,7 +27,7 @@ import { SwitchRow } from "@/components/ui/extra";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { minorDigits } from "@/lib/money";
-import { usePrefs, type CurrencySymbol, type ExpenseStyle, type TimeFormat, type TxEnter, type TxPeriod } from "@/stores/prefs";
+import { usePrefs, type CurrencySymbol, type ExpenseStyle, type OtherDayTime, type TimeFormat, type TxEnter, type TxPeriod } from "@/stores/prefs";
 import { cn } from "@/lib/cn";
 import { shortcutLabel } from "@/lib/platform";
 import { OcrSettings } from "./OcrSettings";
@@ -109,6 +109,7 @@ export function SettingsPage() {
   const searchSuggestions = usePrefs((s) => s.searchSuggestions);
   const newTxAccount = usePrefs((s) => s.newTxAccount);
   const timeFormat = usePrefs((s) => s.timeFormat);
+  const otherDayTime = usePrefs((s) => s.otherDayTime);
   const protectedData = useVaultStatus().data?.enabled ?? false;
   const setPref = usePrefs((s) => s.set);
   const settings = useSettings().data ?? {};
@@ -311,6 +312,18 @@ export function SettingsPage() {
                 options={[
                   { value: "24", label: t("amounts.time24") },
                   { value: "12", label: t("amounts.time12") },
+                ]}
+              />
+            </Field2>
+            <Field2 label={t("amounts.otherDayTime")} hint={t("amounts.otherDayTimeHint")}>
+              <Segmented<OtherDayTime>
+                aria-label={t("amounts.otherDayTime")}
+                value={otherDayTime}
+                onChange={(v) => setPref("otherDayTime", v)}
+                className="w-full"
+                options={[
+                  { value: "empty", label: t("amounts.otherDayEmpty") },
+                  { value: "now", label: t("amounts.otherDayNow") },
                 ]}
               />
             </Field2>

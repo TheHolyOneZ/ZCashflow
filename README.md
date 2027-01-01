@@ -37,7 +37,7 @@ encrypted, over your own Wi-Fi.
 
 ## Contents
 
-- [What's new in 1.8.15](#-whats-new-in-1815)
+- [What's new in 1.8.16](#-whats-new-in-1816)
 - [Why ZCashflow?](#-why-zcashflow)
 - [Features](#-features)
 - [Screenshots](#-screenshots)
@@ -57,7 +57,16 @@ encrypted, over your own Wi-Fi.
 
 ---
 
-## 🆕 What's new in 1.8.15
+## 🆕 What's new in 1.8.16
+
+- **Search across all months** (#69) – searching in the month view finds transactions from any month. *Search in* switches between all time and the month on screen, and clearing the search brings the month back.
+- **The time stays with Create more** (#67) – the next transaction keeps the time you picked. Optional: *Settings → Amounts & transactions → Time on other dates* fills in the current time for other dates too.
+- **Balances in two lines on phones** (#70) – *Carried over* and the balance have a line each in every month.
+- **Your currency in the settings preview** (#68) – the preview under *Appearance* no longer always shows euros. Duplicating an entry in a currency without decimals, such as JPY, also keeps its amount.
+
+No database or sync schema change – 1.8.15 and older 1.7/1.8 devices still sync.
+
+### 1.8.15
 
 - **Edited payments stay edited** (#66) – a recurring payment you changed or deleted on one device no longer comes back with the planned amount when another device books it later and then syncs. The same goes for deposit interest, and for payments whose plan was changed or deleted before they were due.
 - **More menu on phones** (#65) – *Search* sits a bit higher, away from the *More* tab.
@@ -285,7 +294,7 @@ See [changelog.md](changelog.md) for the full change list.
 - **Subcategories at any depth**, nested and put in your own order by drag & drop – or imported and exported as a JSON file. The category field folds them out and has a search
 - 35 colors in seven groups and the full icon set with search for categories, accounts and goals
 - **CSV import** from your bank's export or the ZCashflow template, with duplicate detection
-- Full-text search incl. receipt text, filters by account, date range and one or several categories – with the amount of each category right in the filter
+- Full-text search across all months or just the one on screen, incl. receipt text, filters by account, date range and one or several categories – with the amount of each category right in the filter
 - **Income, expenses and net** for the current filter, and per day in the list
 - Tags, notes, references (`TX-2026-000123`), duplicate, right-click menus everywhere
 - **Change several entries at once** – category, date or account, or delete them together
@@ -733,11 +742,8 @@ You don't need every toolchain locally – GitHub builds everything:
 
 - **CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build, `cargo test` and clippy on every push.
 - **Build** (`.github/workflows/build.yml`):
-  - *Actions → Build → Run workflow* builds selected platforms as artifacts.
-  - Pushing a version tag builds **all** platforms and creates a **draft release** with consistently named files and `SHA256SUMS.txt`:
-    ```sh
-    git tag v1.8.12 && git push origin v1.8.12
-    ```
+  - *Actions → Build → Run workflow* builds **all** platforms and creates a **draft release** with consistently named files, `SHA256SUMS.txt` and the changelog section of the current version. Publishing the draft creates the tag.
+  - With a platform unticked, the run only leaves the builds as artifacts.
   - Android signing uses the repository secrets `ANDROID_KEYSTORE_B64` (base64 of the keystore) and `ANDROID_KEY_PASSWORD`.
 
 ### Project structure

@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.8.16
+
+The transactions search looks at every month, a new transaction keeps the time you picked, and phones show the month's balances in two lines again.
+
+### Added
+
+- Searching on the *Transactions* page while a month is shown now looks through all transactions (#69). While you search, *Search in* switches between *All time* and the month on screen, and the app remembers what you picked. Clearing the search brings the month back.
+- *Settings → Amounts & transactions → Time on other dates* (#67). With *Current time*, a new transaction on a date other than today also gets the current time. The default stays *Leave empty*.
+
+### Changed
+
+- With *Create more*, the next transaction keeps the time you picked, together with the date (#67). A time you didn't touch is still filled in again for each entry.
+- On phones, *Carried over* and the balance below it always have a line each (#70). Before, short amounts ended up next to each other in one line.
+
+### Fixed
+
+- The preview and the font samples under *Settings → Appearance* always showed euros. They now use the default currency you picked (#68).
+- Duplicating a transaction in a currency without decimals, such as JPY, filled in a hundredth of the amount.
+
+### Notes
+
+- No database or sync schema change. 1.8.15 and older 1.7/1.8 devices still sync.
+
 ## 1.8.15
 
 ### Fixed

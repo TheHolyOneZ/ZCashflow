@@ -17,6 +17,7 @@ import {
   type TitleBar,
   usePrefs,
 } from "@/stores/prefs";
+import { useAppInfo } from "@/lib/queries";
 import { useUi, type Theme } from "@/stores/ui";
 
 const THEME_SWATCH: Record<Exclude<Theme, "system">, { bg: string; surface: string; border: string; fg: string }> = {
@@ -91,6 +92,7 @@ export function AppearanceSettings() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
   const p = usePrefs();
+  const currency = useAppInfo().data?.defaultCurrency ?? "EUR";
   const dark = document.documentElement.classList.contains("dark");
 
   return (
@@ -168,7 +170,7 @@ export function AppearanceSettings() {
                   }}
                 >
                   <span className="text-[26px] leading-none font-semibold tracking-tight">Aa</span>
-                  <span className="mt-2 text-[12px] whitespace-nowrap text-muted tabular-nums">{new Intl.NumberFormat(activeLocale(), { style: "currency", currency: "EUR" }).format(1234.56)}</span>
+                  <span className="mt-2 text-[12px] whitespace-nowrap text-muted tabular-nums">{new Intl.NumberFormat(activeLocale(), { style: "currency", currency }).format(1234.56)}</span>
                 </span>
               </OptionCard>
             ))}
@@ -258,16 +260,16 @@ export function AppearanceSettings() {
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-bg p-3">
             <div className="rounded-xl border border-border bg-surface p-3">
               <div className="text-[11px] font-medium text-muted">{t("dashboard.balance")}</div>
-              <Money minor={1166226} currency="EUR" className="text-[22px] font-semibold tracking-tight" />
+              <Money minor={1166226} currency={currency} className="text-[22px] font-semibold tracking-tight" />
               <div className="mt-2 flex gap-1.5">
-                <Badge tone="accent">+4,2 %</Badge>
+                <Badge tone="accent">{new Intl.NumberFormat(activeLocale(), { style: "percent", minimumFractionDigits: 1, signDisplay: "always" }).format(0.042)}</Badge>
                 <Badge tone="income">{t("goals.onTrack")}</Badge>
               </div>
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
               <div className="mb-1.5 flex justify-between text-[12px]">
                 <span className="font-medium">{t("appearance.sampleBudget")}</span>
-                <Money minor={17480} currency="EUR" className="text-muted" />
+                <Money minor={17480} currency={currency} className="text-muted" />
               </div>
               <ProgressBar value={0.72} />
             </div>

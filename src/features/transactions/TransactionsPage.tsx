@@ -23,7 +23,7 @@ import { BulkBar } from "./BulkActions";
 import { useSwipe } from "@/lib/swipe";
 import { modKey } from "@/lib/platform";
 import { formatDay, isoDate, monthLabel, monthRange } from "@/lib/dates";
-import { usePrefs } from "@/stores/prefs";
+import { usePrefs, type SearchScope } from "@/stores/prefs";
 
 type KindFilter = TxKind | "all";
 
@@ -64,6 +64,22 @@ export function TransactionsPage() {
   }, [search.category, search.from, search.to]);
 
   const deferredQuery = useDeferredValue(query);
+  const searching = deferredQuery.trim() !== "";
+  const month = fullMonth(from, to);
+  const searchScope = usePrefs((s) => s.searchScope);
+  const setPref = usePrefs((s) => s.set);
+  const [datesPicked, setDatesPicked] = useState(false);
+  useEffect(() => {
+    if (!searching) setDatesPicked(false);
+  }, [searching]);
+  const everywhere = searching && !!month && searchScope === "all" && !datesPicked;
+  const activeFrom = everywhere ? "" : from;
+  const activeTo = everywhere ? "" : to;
+  const pickDates = (r: { from: string; to: string }) => {
+    setDatesPicked(searching);
+    setFrom(r.from);
+    setTo(r.to);
+  };
   const exact = searchSuggestions && picked !== "" && deferredQuery === picked;
   const filter = useMemo<TransactionFilter>(
     () => ({
@@ -72,22 +88,21 @@ export function TransactionsPage() {
       kind: kind === "all" ? undefined : kind,
       accountId: accountId || undefined,
       categoryIds: categoryIds.length ? categoryIds : undefined,
-      from: from || undefined,
-      to: to || undefined,
+      from: activeFrom || undefined,
+      to: activeTo || undefined,
     }),
-    [deferredQuery, exact, picked, kind, accountId, categoryIds, from, to],
+    [deferredQuery, exact, picked, kind, accountId, categoryIds, activeFrom, activeTo],
   );
   const { data: items = [], isLoading } = useTransactions(filter);
   const totals = useTransactionTotals(filter).data;
   const filtered = Object.values(filter).some((v) => v !== undefined);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const month = fullMonth(from, to);
   const swipe = useSwipe((dir) => {
     if (!month) return;
     const r = monthRange(addMonths(month, dir));
     setFrom(r.from);
     setTo(r.to);
-  }, !!month && selected.size === 0);
+  }, !!month && !everywhere && selected.size === 0);
 
   useEffect(() => setSelected(new Set()), [filter]);
   useEffect(() => {
@@ -185,16 +200,16 @@ export function TransactionsPage() {
               <DateInput clearable
                 aria-label={t("tx.filterFrom")}
                 placeholder={t("tx.filterFrom")}
-                value={from}
-                onChange={setFrom}
+                value={activeFrom}
+                onChange={(v) => pickDates({ from: v, to: activeTo })}
                 className="min-w-0 flex-1 sm:w-40 sm:flex-none"
               />
               <span className="text-muted">–</span>
               <DateInput clearable
                 aria-label={t("tx.filterTo")}
                 placeholder={t("tx.filterTo")}
-                value={to}
-                onChange={setTo}
+                value={activeTo}
+                onChange={(v) => pickDates({ from: activeFrom, to: v })}
                 className="min-w-0 flex-1 sm:w-40 sm:flex-none"
               />
             </div>
@@ -207,16 +222,35 @@ export function TransactionsPage() {
           </div>
         </div>
 
-        <PeriodBar
-          from={from}
-          to={to}
-          onChange={(r) => {
-            setFrom(r.from);
-            setTo(r.to);
-          }}
-        />
+        {searching && month && (
+          <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+            <span className="truncate text-[12px] text-muted">{t("tx.searchIn")}</span>
+            <Segmented<SearchScope>
+              aria-label={t("tx.searchIn")}
+              value={everywhere ? "all" : "month"}
+              onChange={(v) => {
+                setDatesPicked(false);
+                setPref("searchScope", v);
+              }}
+              options={[
+                { value: "all", label: t("tx.allTime") },
+                { value: "month", label: monthLabel(month) },
+              ]}
+            />
+          </div>
+        )}
+        {!everywhere && (
+          <PeriodBar
+            from={from}
+            to={to}
+            onChange={(r) => {
+              setFrom(r.from);
+              setTo(r.to);
+            }}
+          />
+        )}
         {totals && kind !== "transfer" && (totals.count > 0 || totals.currencies.some((c) => c.closingMinor !== null)) && (
-          <TotalsBar totals={totals} to={to} />
+          <TotalsBar totals={totals} to={activeTo} />
         )}
 
         {isLoading ? (
@@ -313,7 +347,7 @@ function TotalsBar({ totals, to }: { totals: TransactionTotals; to: string }) {
           {c.closingMinor !== null && (
             <p
               className={cn(
-                "flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[12px] text-muted",
+                "flex flex-col items-center justify-center gap-x-4 gap-y-0.5 text-[12px] text-muted sm:flex-row sm:flex-wrap",
                 c.count > 0 && "border-t border-border/60 pt-2",
               )}
             >

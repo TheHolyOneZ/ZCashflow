@@ -1,8 +1,6 @@
 name: Build
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       linux:
@@ -13,13 +11,13 @@ on:
         default: true
       macos:
         type: boolean
-        default: false
+        default: true
       android:
         type: boolean
         default: true
       ios:
         type: boolean
-        default: false
+        default: true
       ios_runner:
         type: choice
         default: macos-15-intel
@@ -37,13 +35,13 @@ jobs:
         include:
           - os: ubuntu-22.04
             name: linux
-            enabled: ${{ github.event_name == 'push' || inputs.linux }}
+            enabled: ${{ inputs.linux }}
           - os: windows-latest
             name: windows
-            enabled: ${{ github.event_name == 'push' || inputs.windows }}
+            enabled: ${{ inputs.windows }}
           - os: macos-latest
             name: macos
-            enabled: ${{ github.event_name == 'push' || inputs.macos }}
+            enabled: ${{ inputs.macos }}
     name: desktop (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -98,7 +96,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    if: ${{ github.event_name == 'push' || inputs.android }}
+    if: ${{ inputs.android }}
     runs-on: ubuntu-22.04
     steps:
       - name: Free disk space
@@ -153,22 +151,110 @@ jobs:
           if-no-files-found: error
 
   ios:
-    if: ${{ github.event_name == 'push' || inputs.ios }}
+    if: ${{ inputs.ios }}
     uses: ./.github/workflows/ios.yml
     with:
       runner: ${{ inputs.ios_runner || 'macos-15-intel' }}
 
   release:
-    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    name: draft release
+    if: ${{ inputs.linux && inputs.windows && inputs.macos && inputs.android && inputs.ios }}
     needs: [desktop, android, ios]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Create draft source release without binary assets
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+      - name: Read version
         run: |
-          V="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" --draft --title "ZCashflow ${V}" --notes-file release.txt
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect installers
+        run: |
+          mkdir -p release
+          take() {
+            mapfile -t FOUND < <(find artifacts -type f -name "$1" ! -name '*unsigned.apk')
+            if [ "${#FOUND[@]}" -ne 1 ]; then
+              echo "::error::expected one $1, found ${#FOUND[@]}"
+              exit 1
+            fi
+            cp "${FOUND[0]}" "release/ZCashflow_${VERSION}_$2"
+          }
+          take '*-setup.exe' windows_x64-setup.exe
+          take '*.dmg' macos_apple-silicon.dmg
+          take '*.deb' linux_amd64.deb
+          take '*.rpm' linux_x86_64.rpm
+          take '*.AppImage' linux_x86_64.AppImage
+          take '*.apk' android.apk
+          take '*.ipa' ios_unsigned.ipa
+          (cd release && sha256sum ZCashflow_* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Write release text
+        run: |
+          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } /^## / { found = 0 } found' changelog.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::changelog.md has no section for $VERSION"
+            exit 1
+          fi
+          {
+            echo
+            echo "### Downloads"
+            echo
+            echo "- Windows 10 / 11 (x64): \`ZCashflow_${VERSION}_windows_x64-setup.exe\`"
+            echo "- macOS (Apple Silicon): \`ZCashflow_${VERSION}_macos_apple-silicon.dmg\`"
+            echo "- Debian, Ubuntu, Mint: \`ZCashflow_${VERSION}_linux_amd64.deb\`"
+            echo "- Fedora, openSUSE: \`ZCashflow_${VERSION}_linux_x86_64.rpm\`"
+            echo "- Any other Linux: \`ZCashflow_${VERSION}_linux_x86_64.AppImage\`"
+            echo "- Android 7+: \`ZCashflow_${VERSION}_android.apk\`"
+            echo "- iPhone and iPad: \`ZCashflow_${VERSION}_ios_unsigned.ipa\` (unsigned, needs sideloading)"
+            echo
+            echo "Checksums are in \`SHA256SUMS.txt\`."
+          } >> notes.md
+          cat notes.md
+
+      - name: Remove older drafts
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .id" > drafts.txt
+          while read -r ID; do
+            echo "deleting draft $ID"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
+          done < drafts.txt
+
+      - name: Move existing tag
+        run: |
+          OLD=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          if [ -z "$OLD" ]; then
+            echo "$TAG does not exist yet, publishing the draft creates it"
+          elif [ "$OLD" = "$GITHUB_SHA" ]; then
+            echo "$TAG already points at $GITHUB_SHA"
+          else
+            echo "moving $TAG from $OLD to $GITHUB_SHA"
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null \
+              || echo "::warning::could not move $TAG, it still points at $OLD"
+          fi
+
+      - name: Create draft
+        run: |
+          ID=$(jq -n --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg name "ZCashflow $VERSION" --rawfile body notes.md \
+            '{tag_name: $tag, target_commitish: $sha, name: $name, body: $body, draft: true, prerelease: false}' \
+            | gh api -X POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)
+          for FILE in release/*; do
+            echo "uploading $(basename "$FILE")"
+            curl -fsS --retry 3 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$FILE" \
+              -o /dev/null \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$(basename "$FILE")"
+          done
+          echo "draft $ID for $TAG is ready" >> "$GITHUB_STEP_SUMMARY"

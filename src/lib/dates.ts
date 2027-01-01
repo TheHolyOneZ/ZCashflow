@@ -24,7 +24,7 @@ export function nowTime(d: Date = new Date()): string {
 }
 
 export function entryTime(day: string): string | null {
-  return day === isoDate() ? nowTime() : null;
+  return day === isoDate() || usePrefs.getState().otherDayTime === "now" ? nowTime() : null;
 }
 
 export function formatTime(hhmm: string) {
